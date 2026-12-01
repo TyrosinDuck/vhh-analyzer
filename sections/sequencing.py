@@ -21,7 +21,7 @@ import sanger as sg
 from compute import png_quality, process_ab1, quality_table_for
 from shell import FIT, Settings, data_download, go_to, kept
 
-__version__ = "2026.12.01a"
+__version__ = "2026.12.01b"
 
 
 # Where the uploaded chromatograms are kept between visits to this screen, as
@@ -404,14 +404,17 @@ def render(settings: Settings) -> None:
                 key=kept("sanger_send", unique_first,
                          follows=tuple(usable_df["read"])),
                 help="Duplicates are left out by default, one entry per unique "
-                     "protein sequence.")
+                     "protein sequence. Each one sent still names, in its "
+                     "header, every read that gave the same protein, so the "
+                     "clonal families can list all the reads.")
             replace = st.checkbox("Replace what is already loaded there",
                                   key=kept("sanger_replace", True))
             if st.button("Send selected to analysis", type="primary",
                          disabled=not chosen, **FIT):
                 picked = usable_df[usable_df["read"].isin(chosen)]
-                # With the count of identical reads after each name, so the
-                # analysis still knows what the deselected duplicates were.
+                # With the reads that gave the same protein after each name,
+                # so the analysis still knows what the deselected duplicates
+                # were, and how many.
                 fasta = sg.reads_to_fasta(picked, only_usable=False,
                                           counts=True)
                 current = st.session_state.get("seq_text", "").strip()

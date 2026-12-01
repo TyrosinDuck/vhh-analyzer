@@ -18,6 +18,33 @@ ran, from its Zenodo record.
 
 ### Added
 
+- **Every Sanger read, by protein and family.** Forty chromatograms that
+  gave fourteen distinct proteins and nine families could be followed as far
+  as the fourteen: the analysis holds one entry per protein, and which of the
+  forty reads were the same clone, and which were siblings, stayed behind in
+  the Sanger screen. The clonal families tab now adds a table with one row
+  per read, its name, the protein that stands for it, that protein's family
+  and CDR3, and the reads of that protein, and above it a figure drawn from
+  that table: one bar per family, as long as its reads, cut into one segment
+  per distinct protein. It follows the threshold slider like the rest of the
+  tab, and downloads as `reads_by_family_<n>pct.csv`. Reads that gave no VHH
+  never reach the analysis and are not in it; the tab says so.
+
+  To make this possible the header written by the Sanger screen now names
+  the reads rather than counting them, `>Nb1 same_protein_reads=Nb1,Nb7,Nb12`,
+  every read of the run that gave that protein, selected or not. The count of
+  identical reads below is the number of those names, so the two cannot
+  disagree. The bare `identical_reads=<n>` is still read, and still written
+  for a protein one of whose reads has a comma in its name. The names have a
+  tag of their own because a read may be called `12`, and
+  `identical_reads=12` would then be a count. A session file keeps the names
+  with the rest of the header, under the existing `descriptions` key.
+
+  In code: `sanger.process_reads` adds a `same_protein` column;
+  `sanger.read_names`, `family_reads` and `plot_family_reads` are new, with
+  `sanger.NAMES_TAG`; `identical_reads` reads both forms; `compute.png_family_reads`
+  caches the figure. No signature in `vhh_core.py` changed.
+
 - **The number of identical Sanger reads now reaches the analysis.** The
   Sanger screen sends one entry per unique protein by default, which dropped
   how many reads had given each one: in the clonal families, a lineage picked

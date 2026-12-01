@@ -48,7 +48,7 @@ import vhh_core as vc
 
 from shell import CACHE_MAX_ENTRIES, CACHE_TTL, _FIG_CACHE, fig_to_png
 
-__version__ = "2026.11.23a"
+__version__ = "2026.12.01a"
 
 def _analyze(seqs: dict[str, str], ph: float, method: str):
     return vc.analyze(seqs, ph=ph, method=method)
@@ -366,6 +366,13 @@ def png_family_dendrogram(seqs, anns, cutoff, linkage_method, same_length):
         return None
     fig, _ = vc.plot_family_dendrogram(result)
     return fig_to_png(fig, close=True)
+
+
+@st.cache_data(**_FIG_CACHE)
+def png_family_reads(table):
+    """Every Sanger read by protein and family, drawn from `sanger.family_reads`."""
+    fig = sg.plot_family_reads(table)
+    return fig_to_png(fig, close=True) if fig else None
 
 
 @st.cache_data(show_spinner=False, ttl=CACHE_TTL or 60, max_entries=16)

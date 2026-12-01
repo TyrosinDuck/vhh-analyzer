@@ -194,7 +194,7 @@ def test_the_count_reaches_the_clonal_families_and_the_triage_table():
     click("Send selected to analysis")
     headers = [line for line in at.session_state["seq_text"].splitlines()
                if line.startswith(">")]
-    assert headers and all(f" {sg.READS_TAG}=" in h for h in headers)
+    assert headers and all(f" {sg.NAMES_TAG}=" in h for h in headers)
 
     family("compare")
     tables = [d.value for d in at.dataframe if sg.READS_TAG in d.value.columns]
@@ -202,6 +202,15 @@ def test_the_count_reaches_the_clonal_families_and_the_triage_table():
     # The example's clean clone is read from both ends: one clone, two reads.
     assert families[sg.READS_TAG].max() == 2
     assert families[sg.READS_TAG].notna().all()
+
+    # Every read of the example that gave a VHH, under its protein: the
+    # clean clone's reverse read comes back although it was not sent.
+    every_read = next(d.value for d in at.dataframe
+                      if "reads_of_protein" in d.value.columns)
+    assert len(every_read) == sum(len(sg.read_names(
+        {"x": h.split(" ", 1)[1]})["x"]) for h in headers)
+    assert every_read["read"].is_unique
+    assert (every_read["reads_of_protein"] == 2).sum() == 2
 
     family("triage")
     assert any(sg.READS_TAG in d.value.columns for d in at.dataframe)

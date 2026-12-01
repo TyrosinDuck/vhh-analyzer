@@ -50,6 +50,7 @@ from compute import (aggregation_for, analyze_with_progress, annotation_for,
     hallmark_data, humanness_for, identity_for, liabilities_for, pd, plt,
     png_aggregation, png_cdr_lengths, png_charge, png_chou_fasman,
     png_composition, png_construct, png_differences, png_family_dendrogram,
+    png_family_reads,
     liability_matrix_for, linkage_table_for,
     png_identity, png_liability_map, png_liability_profile, png_logo,
     png_msa, png_pareto, png_profile_one, png_profiles, png_rank_heatmap,
@@ -67,7 +68,7 @@ from shell import (ANALYSIS_FAMILIES, APP_NAME, AUTHOR, BUILD, CACHE_TTL, CODE,
                    data_download, fig_to_png, footer, go_to, kept,
                    runtime_versions, tabs_default, usage_prompt)
 
-__version__ = "2026.12.01a"
+__version__ = "2026.12.01b"
 
 
 @dataclass
@@ -106,6 +107,9 @@ class Run:
     # read from the input text, which stays the only record of them.
     descriptions: dict = field(default_factory=dict)
     identical_reads: dict = field(default_factory=dict)
+    # The names of those reads, when the header lists them
+    # (`sanger.NAMES_TAG`), for the table of every read by family.
+    read_names: dict = field(default_factory=dict)
 
 
 # The families are declared in `shell.ANALYSIS_FAMILIES`, beside SECTIONS,
@@ -2061,8 +2065,8 @@ def _compare(r: Run) -> None:
                 st.caption(
                     "`identical_reads` is how many Sanger reads gave the "
                     "family's proteins, each distinct protein counted once, "
-                    "read from the `identical_reads=` the Sanger screen wrote "
-                    "after each name. It counts **reads, not clones**: a "
+                    "read from the reads the Sanger screen listed after each "
+                    "name. It counts **reads, not clones**: a "
                     "clone sequenced from both ends is two reads. A family "
                     "with a member that carries no count has no total, "
                     "rather than a total that leaves that member out.")
@@ -2114,6 +2118,48 @@ def _compare(r: Run) -> None:
                                   file_name="cdr3_identity_matrix.csv",
                                   mime="text/csv")
             _cdr3_identity_note("Alignment")
+
+            # Every read of the run, back from the one entry per protein the
+            # analysis holds, with the family of that protein. Only from the
+            # names the Sanger screen wrote in the headers.
+            reads_table = sg.family_reads(
+                {n: v for n, v in r.read_names.items() if n in heavy_sequences},
+                fam["assignment"], list(heavy_sequences))
+            if len(reads_table):
+                st.subheader("Every read, by protein and family")
+                st.markdown(
+                    "One row per Sanger read, with the protein it gave and that "
+                    "protein's family at the threshold above. Reads with the "
+                    "same `protein` gave exactly the same VHH; proteins with "
+                    "the same `family` share a CDR3 lineage.")
+                img_reads = png_family_reads(reads_table)
+                if img_reads:
+                    st.image(img_reads, **FIT)
+                    st.caption(
+                        "One bar per family, its length the number of reads; "
+                        "each segment is one distinct protein, named by the "
+                        "read that stands for it in the analysis. A label too "
+                        "wide for its segment is left out, the table names "
+                        "them all. Counts are reads, not clones: a clone read "
+                        "from both ends is two reads.")
+                st.dataframe(reads_table, hide_index=True, **FIT,
+                             column_config={"reads_of_protein":
+                                            st.column_config.NumberColumn(
+                                                "Reads of this protein")})
+                data_download("Every read", reads_table,
+                              f"reads_by_family_{int(cutoff)}pct.csv",
+                              key="dl_reads_by_family",
+                              help="The table above, which is also what the "
+                                   "figure is drawn from.")
+                listed = set(reads_table["protein"])
+                unnamed = [n for n in heavy_sequences if n not in listed]
+                st.caption(
+                    "Only reads that gave a VHH reach the analysis: a read "
+                    "that failed in the Sanger screen (frameshift, no FR4, "
+                    "no PelB) is in that screen's results table and not "
+                    "here."
+                    + (" Not listed, because their header names no reads: "
+                       + ", ".join(unnamed) + "." if unnamed else ""))
 
             with st.expander("One representative per family, as FASTA"):
                 reps = {r: heavy_sequences[r]
@@ -3081,6 +3127,7 @@ def render(settings: Settings) -> None:
         st.stop()
     descriptions = vc.fasta_descriptions(text)
     identical_reads = sg.identical_reads(descriptions)
+    read_names = sg.read_names(descriptions)
 
     # Multi-domain constructs are cut into their domains before anything else
     # runs, so that every tab downstream sees a domain as an ordinary sequence.
@@ -3194,7 +3241,8 @@ def render(settings: Settings) -> None:
         heavy_only_notice=heavy_only_notice,
         type_of=type_of,
         descriptions=descriptions,
-        identical_reads=identical_reads)
+        identical_reads=identical_reads,
+        read_names=read_names)
 
     # One dispatch rather than six module-level `if` statements: only the
     # selected family runs - the whole performance argument for a selector -

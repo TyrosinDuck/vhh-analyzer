@@ -1858,6 +1858,42 @@ A multi-domain construct cut into its domains (§3.1d) gives domains named
 `<name>_D1`, `_D2`: they carry no count, because the count was written for
 the whole chain.
 
+**Every read, by protein and family.** The analysis holds one entry per
+distinct protein, but a screening is read as a run: forty chromatograms, some
+of them the same clone, some of them siblings. When the sequences came from
+the Sanger screen with the names of their reads (§8.5), the tab adds, under
+the assignment, a table with **one row per read**:
+
+| Column | What it is |
+|---|---|
+| `read` | the read's name, as given in the Sanger screen |
+| `protein` | the sequence of the analysis that stands for it: reads with the same `protein` gave exactly the same VHH |
+| `family` | that protein's clonal family at the current threshold; empty when it has no CDR3 to group on |
+| `cdr3` | the protein's CDR3 |
+| `reads_of_protein` | how many reads gave that protein |
+
+Rows come family by family, F01 first, then protein by protein, the one with
+most reads first, and the reads of a protein in run order. It moves with the
+threshold, like the rest of the tab. If you ticked a duplicate back on before
+sending, the read is still listed once, under its original.
+
+Above it, a figure drawn from that table and nothing else: one horizontal bar
+per family, as long as its number of reads, cut into one segment per distinct
+protein, each labelled with the protein's name and its reads when the label
+fits. Families are told apart by their row, so one colour serves, in two
+alternating shades for neighbouring segments; a segment too narrow for its
+label loses the label rather than spilling over its neighbour, and the table
+names it. A bar with one long segment is one protein picked again and again;
+a bar of many short segments is a lineage seen as many siblings. The table is
+downloaded as `reads_by_family_<threshold>pct.csv`.
+
+What it does not hold: reads that gave no VHH in the Sanger screen
+(frameshift, no FR4, no PelB) never reached the analysis and are in that
+screen's results table, not here; and a sequence whose header names no reads,
+pasted by hand or written with the bare count, is listed under the table as
+not covered. The reads come only from the headers, so a FASTA edited by hand
+gives the reads its headers say.
+
 **Two honest limits.** Families are a *hypothesis* about shared lineage drawn from
 CDR3 similarity alone; two unrelated lineages can converge on a similar CDR3,
 and
@@ -2000,7 +2036,7 @@ This tab is the answer that needs no database: a small file you keep.
 
 **Save this run** writes a JSON file holding the sequences and the three
 settings, and nothing else. What followed a name on its FASTA header line,
-such as the `identical_reads=` the Sanger screen writes (§8.5), is part of
+such as the `same_protein_reads=` the Sanger screen writes (§8.5), is part of
 the input and is kept too, under `descriptions`, and put back after the name
 when the session is reopened. A file written before that key existed reads
 as having none. No computed value is in it. Reopening it recomputes
@@ -3580,31 +3616,42 @@ The app switches to the analysis section with those sequences loaded.
 **Duplicates are deselected by default**: one entry per unique protein sequence. Tick
 them back on if you want to see them separately.
 
-**The number of identical reads goes with them.** Each sequence is sent with
+**The reads behind each protein go with them.** Each sequence is sent with
 a header such as
 
 ```
->clone_A1_fwd identical_reads=2
+>clone_A1_fwd same_protein_reads=clone_A1_fwd,clone_A1_rev
 ```
 
-where `identical_reads` is how many reads of the run gave that same protein,
-the `n_copies` of the results table. It sits after the name, separated by a
-space, so the name is untouched: the analysis reads a name up to its first
-space. The analysis reads the count back from there and shows it in the
-clonal families (§3.12) and the triage table (§3.2b). The **VHH proteins
-(FASTA)** download carries the same headers; the DNA one does not, because
-two reads of one protein can differ in their DNA.
+which lists, in run order and the read itself included, every read of the
+run that gave that same protein, whether or not those reads were selected.
+It sits after the name, separated by a space, so the name is untouched: the
+analysis reads a name up to its first space. The number of names is the
+count of identical reads, the `n_copies` of the results table; the names and
+the count are one record, not two that could disagree. The analysis reads
+them back from there: the count in the clonal families (§3.12) and the
+triage table (§3.2b), the names in the clonal families' table of every read.
+The **VHH proteins (FASTA)** download carries the same headers; the DNA one
+does not, because two reads of one protein can differ in their DNA.
+
+A read whose name holds a comma cannot sit in that list without being
+misread, so a protein with such a read is sent with the bare count instead,
+`identical_reads=2`: the analysis then knows how many reads, not which. That
+bare count is also what headers written before the names were look like, and
+it is still read, from a pasted FASTA as from a session file. The names are
+under a tag of their own rather than after `identical_reads=` because a read
+may be called `12`, which would then read as a count of twelve.
 
 It counts **reads, not clones**. A clone sequenced from both ends is two
 reads, which is exactly what the example run shows: its clean clone, read
-forward and reverse, arrives in the analysis with `identical_reads=2`. Read
-it as "how often this protein came back", and read the names to know how
-many colonies that was.
+forward and reverse, arrives in the analysis as one sequence carrying both
+names and a count of 2. Read it as "how often this protein came back", and
+read the names to know how many colonies that was.
 
-The text in the analysis input is the only record of the count. Edit a
-header and the count follows; delete it and the count is gone. A FASTA
-from elsewhere, with other words in its headers, gives no count: only this
-exact tag is read, and nothing is guessed.
+The text in the analysis input is the only record of the reads. Edit a
+header and they follow; delete it and they are gone. A FASTA from elsewhere,
+with other words in its headers, gives nothing: only these exact tags are
+read, and nothing is guessed.
 
 ### 8.6 Downloads
 

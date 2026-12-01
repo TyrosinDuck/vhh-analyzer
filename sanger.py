@@ -40,11 +40,12 @@ __all__ = [
     "clean_name", "assign_names", "read_name_map",
     "READS_TAG", "identical_reads", "add_identical_reads",
     "family_identical_reads",
+    "NAMES_TAG", "read_names", "family_reads", "plot_family_reads",
 ]
 
 # Bumped whenever the public API changes, so app.py can tell the user that a
 # module is out of date instead of crashing on a missing attribute.
-__version__ = "2026.11.24a"
+__version__ = "2026.12.01a"
 
 # --------------------------------------------------------------------------- #
 # Vector definitions
@@ -468,6 +469,16 @@ def process_reads(files, vector: str | None = None, mott_cutoff: float | None = 
                 seen[aa] = row["read"]
         df["n_copies"] = df["vhh_aa"].map(
             df[df["vhh_aa"].astype(bool)]["vhh_aa"].value_counts()).fillna(0).astype(int)
+        # Every read that gave the same protein, in run order, the read itself
+        # included. Kept on each row so it survives the selection sent to the
+        # analysis, which usually leaves the duplicates out.
+        by_protein: dict[str, list[str]] = {}
+        for _, row in df.iterrows():
+            aa = row.get("vhh_aa") or ""
+            if aa:
+                by_protein.setdefault(aa, []).append(row["read"])
+        df["same_protein"] = [",".join(by_protein.get(row.get("vhh_aa") or "", []))
+                              for _, row in df.iterrows()]
     return df, reads
 
 
@@ -611,13 +622,20 @@ def reads_to_fasta(df: pd.DataFrame, only_usable: bool = True,
                    column: str = "vhh_aa", counts: bool = False) -> str:
     """FASTA of the extracted sequences, protein by default, DNA with 'vhh_nt'.
 
-    With ``counts``, each header carries, after the name, how many reads of
-    the run gave the same protein: ``>Nb12 identical_reads=3``. The name is
-    untouched, since a FASTA name ends at the first space, and the analysis
-    reads the count back from there (`identical_reads`). It counts reads, not
-    clones: a clone read from both ends is two reads. It is offered for the
-    protein only, because it counts identical proteins, and two reads of one
-    protein can differ in their DNA.
+    With ``counts``, each header carries, after the name, the reads of the
+    run that gave the same protein: ``>Nb12 same_protein_reads=Nb12,Nb30,Nb31``,
+    the read itself included, in run order. Their number is the count of
+    identical reads, so the names and the count are one record, not two. The
+    name is untouched, since a FASTA name ends at the first space, and the
+    analysis reads both back from there (`read_names`, `identical_reads`). It
+    counts reads, not clones: a clone read from both ends is two reads. It is
+    offered for the protein only, because it groups identical proteins, and
+    two reads of one protein can differ in their DNA.
+
+    A read name holding a comma or whitespace cannot sit in that list without
+    being misread, so a protein with such a read falls back to the bare count,
+    ``identical_reads=3``, and the analysis then knows how many reads but not
+    which ones.
     """
     sub = df[df["usable"]] if only_usable and "usable" in df.columns else df
     parts = []
@@ -628,7 +646,11 @@ def reads_to_fasta(df: pd.DataFrame, only_usable: bool = True,
         wrapped = "\n".join(seq[i:i + 60] for i in range(0, len(seq), 60))
         header = f">{row['read']}"
         n = row.get("n_copies")
-        if counts and n is not None and not pd.isna(n) and int(n) > 0:
+        same = [x for x in str(row.get("same_protein") or "").split(",") if x]
+        if counts and same and int(n or 0) == len(same) and all(
+                _NAME_OK.fullmatch(x) for x in same):
+            header += f" {NAMES_TAG}={','.join(same)}"
+        elif counts and n is not None and not pd.isna(n) and int(n) > 0:
             header += f" {READS_TAG}={int(n)}"
         parts.append(f"{header}\n{wrapped}")
     return "\n".join(parts) + ("\n" if parts else "")
@@ -651,17 +673,50 @@ READS_TAG = "identical_reads"
 
 _READS_RE = re.compile(rf"(?:^|\s){READS_TAG}=(\d+)(?=\s|$)")
 
+# The word written before the names of the reads that gave the same protein.
+# A tag of its own rather than names written after `identical_reads=`: a read
+# may well be called "12", and "identical_reads=12" would then be read as a
+# count of twelve.
+NAMES_TAG = "same_protein_reads"
+
+# What a name must look like to sit in that comma-separated list.
+_NAME_OK = re.compile(r"[^\s,]+")
+_NAMES_RE = re.compile(rf"(?:^|\s){NAMES_TAG}=([^\s,]+(?:,[^\s,]+)*)(?=\s|$)")
+
+
+def read_names(descriptions: dict[str, str]) -> dict[str, list[str]]:
+    """The reads behind each sequence, found in FASTA header descriptions.
+
+    ``same_protein_reads=Nb1,Nb7`` gives ``{name: ["Nb1", "Nb7"]}``, in the
+    order written, a name repeated in the list kept once. Only the exact tag
+    is read, and a list with an empty item is not one.
+    """
+    found = {}
+    for name, desc in (descriptions or {}).items():
+        match = _NAMES_RE.search(desc or "")
+        if match:
+            found[name] = list(dict.fromkeys(match.group(1).split(",")))
+    return found
+
 
 def identical_reads(descriptions: dict[str, str]) -> dict[str, int]:
     """The read counts found in FASTA header descriptions, by name.
 
-    ``descriptions`` is what `vhh_core.fasta_descriptions` returns. Only this
-    module's own tag is read, exactly: a FASTA from elsewhere, with other
-    words in its headers, gives nothing rather than a guess. A count of zero
-    is not a count of identical reads and is ignored.
+    ``descriptions`` is what `vhh_core.fasta_descriptions` returns. The count
+    is the number of reads named by ``same_protein_reads=``, or, where a
+    header has no names, the bare ``identical_reads=<n>`` written before the
+    names were (and still written when a name cannot be listed). The names
+    win where a header carries both. Only this module's own tags are read,
+    exactly: a FASTA from elsewhere, with other words in its headers, gives
+    nothing rather than a guess. A count of zero is not a count of identical
+    reads and is ignored.
     """
     found = {}
+    names = read_names(descriptions)
     for name, desc in (descriptions or {}).items():
+        if name in names:
+            found[name] = len(names[name])
+            continue
         match = _READS_RE.search(desc or "")
         if match and int(match.group(1)) > 0:
             found[name] = int(match.group(1))
@@ -712,6 +767,129 @@ def family_identical_reads(families: pd.DataFrame, assignment: pd.DataFrame,
                 if "n_sequences" in out.columns else len(out.columns))
     out.insert(position, READS_TAG, pd.array(totals, dtype="Int64"))
     return out
+
+
+def family_reads(names: dict[str, list[str]], assignment: pd.DataFrame,
+                 order=None) -> pd.DataFrame:
+    """One row per Sanger read: the protein it gave and that protein's family.
+
+    ``names`` is what `read_names` returns, ``assignment`` the per-sequence
+    table of `vhh_core.cluster_families` (``name``, ``family``, ``cdr3``), and
+    ``order`` the sequence names in input order, which breaks ties; by default
+    the order of ``names``.
+
+    ``protein`` is the sequence of the analysis that stands for the read. When
+    a duplicate was sent to the analysis as well as its original, both list
+    the same reads, and the one standing for them is the one listed first,
+    the original, rather than whichever happens to come first in the input.
+    A sequence with no CDR3 to group on has an empty ``family``. Sequences
+    that carry no names, pasted by hand or written with the bare count, have
+    no reads to list and are not in the table.
+
+    Rows come family by family, F01 first, then protein by protein, most
+    reads first, and the reads of a protein in run order. ``reads_of_protein``
+    counts reads, not clones (§8.5 of the manual).
+    """
+    cols = ["read", "protein", "family", "cdr3", "reads_of_protein"]
+    order = [n for n in (order or list(names)) if n in names]
+    order += [n for n in names if n not in order]
+    if not order:
+        return pd.DataFrame(columns=cols)
+    family, cdr3 = {}, {}
+    if len(assignment) and "name" in assignment.columns:
+        family = dict(zip(assignment["name"], assignment["family"]))
+        if "cdr3" in assignment.columns:
+            cdr3 = dict(zip(assignment["name"], assignment["cdr3"]))
+
+    owner, best = {}, {}
+    for position, entry in enumerate(order):
+        listed = names[entry]
+        rank = (listed.index(entry) if entry in listed else len(listed), position)
+        for read in listed:
+            if read not in best or rank < best[read]:
+                owner[read], best[read] = entry, rank
+
+    rows = []
+    for entry in order:
+        for read in names[entry]:
+            if owner.get(read) == entry:
+                rows.append({"read": read, "protein": entry,
+                             "family": family.get(entry, ""),
+                             "cdr3": cdr3.get(entry, ""),
+                             "reads_of_protein": len(names[entry]),
+                             "_slot": names[entry].index(read)})
+                owner[read] = None          # listed once, under one protein
+    out = pd.DataFrame(rows)
+    out["_nofam"] = out["family"] == ""
+    out = (out.sort_values(["_nofam", "family", "reads_of_protein", "protein",
+                            "_slot"], ascending=[True, True, False, True, True],
+                           kind="stable")
+           .drop(columns=["_nofam", "_slot"]).reset_index(drop=True))
+    return out[cols]
+
+
+def plot_family_reads(table: pd.DataFrame):
+    """The reads of the run, one bar per clonal family, cut by protein.
+
+    Drawn from `family_reads` and nothing else. A bar's length is the number
+    of reads that gave a protein of that family; each segment is one distinct
+    protein, labelled with the sequence that stands for it and its number of
+    reads when the label fits inside. Families are told apart by their row,
+    not by a colour, so one hue serves throughout and two adjacent segments
+    alternate between two of its shades. Reads whose protein had no CDR3 to
+    group on are drawn last, as *not grouped*.
+    """
+    if table is None or not len(table):
+        return None
+    shades = ("#4c72b0", "#9db3d8")
+    grouped = table.assign(family=table["family"].replace("", "not grouped"))
+    families = list(dict.fromkeys(grouped["family"]))
+    height = max(1.8, 0.42 * len(families) + 1.0)
+    fig, ax = plt.subplots(figsize=(8.2, height))
+    total_max = 0
+    labels = []
+    for y, fam in enumerate(families):
+        sub = grouped[grouped["family"] == fam]
+        proteins = list(dict.fromkeys(sub["protein"]))
+        left = 0
+        for k, protein in enumerate(proteins):
+            n = int((sub["protein"] == protein).sum())
+            ax.barh(y, n, left=left, height=0.62, color=shades[k % 2],
+                    edgecolor="white", linewidth=1.5)
+            text = ax.text(left + n / 2, y, f"{protein} ×{n}", ha="center",
+                           va="center", fontsize=7,
+                           color="white" if k % 2 == 0 else "#1a1a1a")
+            labels.append((text, left, left + n))
+            left += n
+        ax.text(left + 0.15, y, str(left), va="center", fontsize=8,
+                color="#333333")
+        total_max = max(total_max, left)
+        noun = "protein" if len(proteins) == 1 else "proteins"
+        labels_y = f"{fam} ({len(proteins)} {noun})"
+        ax.text(-0.01, y, labels_y, transform=ax.get_yaxis_transform(),
+                ha="right", va="center", fontsize=8)
+    ax.set_yticks([])
+    ax.set_ylim(len(families) - 0.5, -0.5)
+    ax.set_xlim(0, total_max * 1.08 + 0.5)
+    ax.set_xlabel("Sanger reads")
+    ax.xaxis.get_major_locator().set_params(integer=True)
+    ax.grid(axis="x", color="0.9", lw=0.6)
+    ax.set_axisbelow(True)
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+    ax.set_title(f"{len(table)} reads, {table['protein'].nunique()} distinct "
+                 f"proteins, by clonal family", fontsize=10, loc="left")
+    fig.tight_layout()
+    # A label wider than its segment is removed rather than left to spill
+    # over its neighbour: the table under the figure names every segment.
+    renderer = fig.canvas.get_renderer()
+    to_data = ax.transData.inverted()
+    for text, x0, x1 in labels:
+        box = text.get_window_extent(renderer=renderer)
+        (a, _), (b, _) = to_data.transform([(box.x0, 0), (box.x1, 0)])
+        if a < x0 + 0.05 or b > x1 - 0.05:
+            text.remove()
+    return fig
 
 
 # --------------------------------------------------------------------------- #

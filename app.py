@@ -127,7 +127,7 @@ st.set_page_config(page_title=APP_NAME, page_icon=APP_ICON, layout="wide")
 # The analysis modules live in separate files that are updated together with this
 # one. Copying only app.py across used to fail deep inside a call with an opaque
 # AttributeError; this turns that into a message naming the stale file.
-REQUIRED_MODULES = {"vhh_core": "2026.11.24a", "sanger": "2026.11.24a",
+REQUIRED_MODULES = {"vhh_core": "2026.11.24a", "sanger": "2026.12.01a",
                     "session": "2026.11.24a",
                     "provenance": "2026.11.23a",
                     "sections.provenance": "2026.12.01a",
@@ -136,11 +136,11 @@ REQUIRED_MODULES = {"vhh_core": "2026.11.24a", "sanger": "2026.11.24a",
                     "repertoire": "2026.11.16a",
                     "triage": "2026.11.16a", "ranking": "2026.11.17a", "codons": "2026.11.17a",
                     "library": "2026.11.13b", "structure": "2026.11.16a",
-                    "shell": "2026.12.01a", "compute": "2026.11.23a",
+                    "shell": "2026.12.01a", "compute": "2026.12.01a",
                     "af3": "2026.11.17a",
                     "demo": "2026.11.16a",
                     "reference": "2026.11.12a",
-                    "sections.analysis": "2026.12.01a",
+                    "sections.analysis": "2026.12.01b",
                     "specificity": "2026.11.23a",
                     "tnp": "2026.11.19a",
                     "sabdab": "2026.11.12a",
@@ -160,7 +160,7 @@ REQUIRED_MODULES = {"vhh_core": "2026.11.24a", "sanger": "2026.11.24a",
                     "sections.home": "2026.11.24a",
                     "sections.library": "2026.12.01a",
                     "sections.manual": "2026.12.01a",
-                    "sections.sequencing": "2026.12.01a",
+                    "sections.sequencing": "2026.12.01b",
                     "sections.structure": "2026.12.01a"}
 
 
