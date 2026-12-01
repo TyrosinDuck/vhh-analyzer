@@ -726,7 +726,12 @@ def test_the_phage_section_computes_both_titres_and_both_volumes(app):
     `bench.phage_aliquot` proposes. Only the presence of both volumes is
     checked here; their arithmetic is pinned in tests/test_bench.py.
     """
+    from sections import phage as phage_screen
+
     _goto(app, "🦠 Phage & panning")
+    # Asked for rather than assumed: the view is kept for the session, and
+    # the shared fixture may arrive from a test that left another one open.
+    app.radio(key="phage_view").set_value(phage_screen.V_TITRE).run()
     _no_failure(app, "phage section")
     assert not [r for r in app.radio if r.label == "Sequence"], \
         "the phage section asks for a sequence it does not use"

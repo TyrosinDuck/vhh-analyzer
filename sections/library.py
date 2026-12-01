@@ -16,9 +16,9 @@ import streamlit as st
 
 import library as lib
 from compute import load_library_cached
-from shell import FIT, Settings, go_to
+from shell import FIT, Settings, go_to, kept
 
-__version__ = "2026.11.13d"
+__version__ = "2026.12.01a"
 
 # Everything the private library keeps between reruns lives under keys with
 # this prefix in st.session_state, and nowhere else: not on disk, not in
@@ -259,13 +259,14 @@ def _public_tab() -> None:
         filters = st.columns([2, 1, 1])
         with filters[0]:
             search = st.text_input("Search", placeholder="name or note",
-                                   key="lib_search")
+                                   key=kept("lib_search"))
         with filters[1]:
             tags = lib.all_tags(table)
-            chosen_tags = st.multiselect("Tags", tags, key="lib_tags") if tags else []
+            chosen_tags = st.multiselect("Tags", tags,
+                                         key=kept("lib_tags")) if tags else []
         with filters[2]:
             needs = st.selectbox("Must carry", ["anything", "a protein", "DNA"],
-                                 key="lib_needs")
+                                 key=kept("lib_needs"))
 
         view = table
         if search.strip():

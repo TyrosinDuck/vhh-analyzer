@@ -16,10 +16,10 @@ import pandas as pd
 import streamlit as st
 
 import plates as pt
-from shell import (AUTHOR, DOI, FIT, SECTIONS, VERSION, Settings,
+from shell import (AUTHOR, DOI, FIT, SECTIONS, VERSION, Settings, kept,
                    usage_prompt)
 
-__version__ = "2026.11.23a"
+__version__ = "2026.12.01a"
 
 V_SERIES = "💧 Dilution series"
 V_LAYOUT = "🔲 Plate layout"
@@ -49,7 +49,7 @@ def render(settings: Settings) -> None:
         "look like.")
 
     view = st.radio("View", VIEWS, horizontal=True,
-                    label_visibility="collapsed", key="plates_view")
+                    label_visibility="collapsed", key=kept("plates_view"))
     st.divider()
     if view == V_LAYOUT:
         _layout()
@@ -75,28 +75,28 @@ def _series() -> None:
 
     mode = st.radio(
         "How the series is made", list(MODE_LABELS),
-        format_func=lambda key: MODE_LABELS[key], key="pt_mode",
+        format_func=lambda key: MODE_LABELS[key], key=kept("pt_mode"),
         help="Two protocols, not two estimates of one number. The app does "
              "not choose between them.")
 
     top = st.columns(4)
     with top[0]:
-        start = st.number_input("Starting concentration", 0.0, 1e12, 10.0,
-                                0.1, format="%.4f", key="pt_start")
+        start = st.number_input("Starting concentration", 0.0, 1e12, step=0.1, format="%.4f",
+                                key=kept("pt_start", 10.0))
     with top[1]:
-        unit = st.text_input("Unit", value="mg/mL", key="pt_unit",
+        unit = st.text_input("Unit", key=kept("pt_unit", "mg/mL"),
                              help="Carried through to the table. Nothing is "
                                   "converted: the arithmetic is the same "
                                   "whatever the unit.")
     with top[2]:
-        fold = st.number_input("Fold per step", 1.01, 1e6, 2.0, 0.5,
-                               key="pt_fold")
+        fold = st.number_input("Fold per step", 1.01, 1e6, step=0.5,
+                               key=kept("pt_fold", 2.0))
     with top[3]:
-        points = st.number_input("Positions", 2, 384, 8, 1, key="pt_points")
+        points = st.number_input("Positions", 2, 384, step=1, key=kept("pt_points", 8))
 
     volume = st.number_input(
-        "Volume each position must still hold (uL)", 0.1, 1e6, 100.0, 10.0,
-        key="pt_vol",
+        "Volume each position must still hold (uL)", 0.1, 1e6, step=10.0,
+        key=kept("pt_vol", 100.0),
         help="What stays in the well or tube once the series is finished, "
              "not what you pipette into it.")
 
@@ -186,29 +186,29 @@ def _layout() -> None:
     left, right = st.columns([3, 2])
     with left:
         names = st.text_area(
-            "Samples, one per line", value="NbA\nNbB\nNbC", height=120,
-            key="pl_samples")
+            "Samples, one per line", height=120,
+            key=kept("pl_samples", "NbA\nNbB\nNbC"))
         controls = st.text_area(
-            "Controls, one per line", value="blank\nno antigen", height=80,
-            key="pl_controls",
+            "Controls, one per line", height=80,
+            key=kept("pl_controls", "blank\nno antigen"),
             help="Placed after the samples, with the same number of "
                  "replicates.")
     with right:
         plate = st.radio("Format", sorted(pt.PLATE_FORMATS), horizontal=True,
-                         key="pl_format",
+                         key=kept("pl_format"),
                          format_func=lambda n: f"{n} wells")
-        dil = st.number_input("Dilution points per sample", 1, 48, 8, 1,
-                              key="pl_dil")
-        reps = st.number_input("Replicates", 1, 48, 2, 1, key="pl_reps")
+        dil = st.number_input("Dilution points per sample", 1, 48, step=1,
+                              key=kept("pl_dil", 8))
+        reps = st.number_input("Replicates", 1, 48, step=1, key=kept("pl_reps", 2))
         by_column = st.toggle(
-            "Series down a column", value=True, key="pl_bycol",
+            "Series down a column", key=kept("pl_bycol", True),
             help="Off puts the series along a row instead.")
         group_per_line = st.toggle(
-            "One group per column or row", value=True, key="pl_group",
+            "One group per column or row", key=kept("pl_group", True),
             help="Off fills every usable well in order, which packs the "
                  "plate but stops the map lining up with the pipetting.")
         skip_edges = st.toggle(
-            "Leave the outer wells empty", value=False, key="pl_edges",
+            "Leave the outer wells empty", key=kept("pl_edges"),
             help="Many protocols leave the outer ring out, or fill it with "
                  "buffer, because it evaporates differently. The app does "
                  "not quantify that and takes no view on whether it matters "
@@ -228,7 +228,7 @@ def _layout() -> None:
             if st.checkbox(
                     f"Label the dilutions with the series from "
                     f"**{V_SERIES}** ({series[0]} to {series[-1]})",
-                    value=False, key="pl_uselabels",
+                    key=kept("pl_uselabels"),
                     help="Writes the concentration in each well instead of "
                          "D1 to Dn. A label on a map, not a number carried "
                          "onto a record."):
@@ -277,7 +277,7 @@ def _layout() -> None:
             "grid a person reads.")
 
     title = st.text_input(
-        "Title for the printed sheet", value="Plate layout", key="pl_title",
+        "Title for the printed sheet", key=kept("pl_title", "Plate layout"),
         help="What the sheet beside the plate is called.")
 
     three = st.columns(3)

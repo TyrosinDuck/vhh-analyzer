@@ -17,9 +17,9 @@ import pandas as pd
 import streamlit as st
 
 import bench as bn
-from shell import AUTHOR, DOI, FIT, SECTIONS, VERSION, Settings
+from shell import AUTHOR, DOI, FIT, SECTIONS, VERSION, Settings, kept
 
-__version__ = "2026.11.23a"
+__version__ = "2026.12.01a"
 
 V_TITRE = "🧪 Titre"
 V_ENRICHMENT = "📈 Enrichment"
@@ -59,7 +59,7 @@ def render(settings: Settings) -> None:
         "protein at the end of a campaign is the business of Batch & QC.")
 
     view = st.radio("View", VIEWS, horizontal=True,
-                    label_visibility="collapsed", key="phage_view")
+                    label_visibility="collapsed", key=kept("phage_view"))
     st.divider()
     if view == V_ENRICHMENT:
         _enrichment()
@@ -82,11 +82,11 @@ def _titre() -> None:
 
     read = st.columns(2)
     with read[0]:
-        a260 = st.number_input("A260 measured", 0.0, 100.0, 0.459, 0.001,
-                               format="%.3f", key="ph_a260")
+        a260 = st.number_input("A260 measured", 0.0, 100.0, step=0.001,
+                               format="%.3f", key=kept("ph_a260", 0.459))
     with read[1]:
         dilution = st.number_input(
-            "Dilution factor", 1.0, 1e6, 100.0, 1.0, key="ph_dil",
+            "Dilution factor", 1.0, 1e6, step=1.0, key=kept("ph_dil", 100.0),
             help="How many times the stock was diluted to make the "
                  "measurement. 1 for a neat sample.")
 
@@ -97,17 +97,17 @@ def _titre() -> None:
     # field that refused anything below 1 was asking for the number the wrong
     # way round.
     glycerol_modes = ["No glycerol", "From the volumes", "Known factor"]
-    mode = st.radio("Glycerol", glycerol_modes, horizontal=True, key="ph_glymode",
+    mode = st.radio("Glycerol", glycerol_modes, horizontal=True, key=kept("ph_glymode"),
                     label_visibility="collapsed")
     glycerol = 1.0
     if mode == glycerol_modes[1]:
         volumes = st.columns(3)
         with volumes[0]:
-            v_phage = st.number_input("Phage volume (uL)", 0.1, 1e6, 500.0, 1.0,
-                                      key="ph_vphage")
+            v_phage = st.number_input("Phage volume (uL)", 0.1, 1e6, step=1.0,
+                                      key=kept("ph_vphage", 500.0))
         with volumes[1]:
-            v_glycerol = st.number_input("Glycerol added (uL)", 0.0, 1e6, 55.5,
-                                         0.1, key="ph_vgly")
+            v_glycerol = st.number_input("Glycerol added (uL)", 0.0, 1e6, step=0.1,
+                                         key=kept("ph_vgly", 55.5))
         glycerol = v_phage / (v_phage + v_glycerol)
         with volumes[2]:
             st.write("")
@@ -120,8 +120,8 @@ def _titre() -> None:
             f"in the reading and the factor is 1.")
     elif mode == glycerol_modes[2]:
         glycerol = st.number_input(
-            "Glycerol factor", 0.01, 100.0, 0.9, 0.01, format="%.4f",
-            key="ph_gly",
+            "Glycerol factor", 0.01, 100.0, step=0.01, format="%.4f",
+            key=kept("ph_gly", 0.9),
             help="Below 1 when glycerol was added after the reading, which "
                  "dilutes the tube you pipette from. Above 1 when the stock "
                  "was already in glycerol and you are correcting back to it.")
@@ -159,12 +159,12 @@ actually infect.
     with fine[0]:
         per_a260 = st.number_input(
             "Empirical constant (particles/mL per A260)",
-            1e6, 1e18, float(bn.PHAGE_EMPIRICAL_PER_A260), format="%.3e",
-            key="ph_const")
+            1e6, 1e18, format="%.3e",
+            key=kept("ph_const", float(bn.PHAGE_EMPIRICAL_PER_A260)))
     with fine[1]:
         bases = st.number_input(
-            "Genome length (bases)", 100, 100_000, bn.PHAGE_GENOME_BASES, 1,
-            key="ph_bases",
+            "Genome length (bases)", 100, 100_000, step=1,
+            key=kept("ph_bases", bn.PHAGE_GENOME_BASES),
             help="M13mp18 is 7249. A phagemid carrying an insert is a "
                  "different length, which is why this is not fixed.")
 
@@ -198,12 +198,12 @@ actually infect.
     want = st.columns(2)
     with want[0]:
         basis = st.radio("Titre to use", ["Empirical", "From the genome"],
-                         horizontal=True, key="ph_basis")
+                         horizontal=True, key=kept("ph_basis"))
     titre = (out["empirical_per_ml"] if basis == "Empirical"
              else out["optical_per_ml"])
     with want[1]:
-        target = st.number_input("Particles wanted", 1e6, 1e18, 1e11,
-                                 format="%.3e", key="ph_target",
+        target = st.number_input("Particles wanted", 1e6, 1e18,
+                                 format="%.3e", key=kept("ph_target", 1e11),
                                  help="The input for one round on a solid "
                                       "phase. The liquid-phase volume beside "
                                       "it is twice this.")
@@ -248,11 +248,11 @@ def _enrichment() -> None:
     with head[0]:
         as_power = st.radio(
             "The dilution column holds", DILUTION_MODES, horizontal=True,
-            key="en_dilution_mode") == D_POWER
+            key=kept("en_dilution_mode")) == D_POWER
     with head[1]:
         plated = st.number_input(
-            "Volume plated per plate (uL)", 0.0, 1e4, 100.0, 10.0,
-            key="en_plated",
+            "Volume plated per plate (uL)", 0.0, 1e4, step=10.0,
+            key=kept("en_plated", 100.0),
             help="The same volume on the + and the - plate. The enrichment "
                  "is a ratio and does not need it; given, the outputs are "
                  "also shown as cfu/mL. Set it to 0 to leave it out.")
@@ -397,9 +397,9 @@ def _report() -> None:
             continue
         with pairs[position % 2]:
             value = (date.today().isoformat() if key == "started" else default)
-            written[key] = st.text_input(label, value=value, key=f"cr_{key}",
+            written[key] = st.text_input(label, key=kept(f"cr_{key}", value),
                                          help=hint or None)
-    written["notes"] = st.text_area("Notes", key="cr_notes", height=70)
+    written["notes"] = st.text_area("Notes", key=kept("cr_notes"), height=70)
 
     st.markdown("**The rounds**")
     st.caption(
@@ -410,7 +410,7 @@ def _report() -> None:
 
     as_power = st.radio(
         "The dilution column holds", DILUTION_MODES, horizontal=True,
-        key="cr_dilution_mode") == D_POWER
+        key=kept("cr_dilution_mode")) == D_POWER
 
     empty = pd.Series([float("nan")] * 3, dtype="float64")
     blank = pd.DataFrame({

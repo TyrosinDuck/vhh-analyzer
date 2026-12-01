@@ -34,7 +34,7 @@ import structure as stx
 import triage as tg
 import vhh_core as vc
 
-__version__ = "2026.11.24g"
+__version__ = "2026.12.01a"
 
 EXAMPLE = """>caplacizumab
 EVQLVESGGGLVQPGGSLRLSCAASGRTFSYNPMGWFRQAPGKGRELVAAISRTGGSTYYPDSVEG
@@ -72,7 +72,7 @@ RELEASE = "1.1.0"
 # re-imported on every reboot, so a computed date would change without the
 # code changing, and the one question this line has to answer, which build am
 # I looking at, would get a different answer each morning.
-BUILD = "20261124"
+BUILD = "20261201"
 
 # Names that can appear inside data/ without being part of the app: caches an
 # interpreter writes, and the file macOS leaves in every folder it has looked
@@ -418,6 +418,89 @@ def anarci_requirement() -> str:
 def go_to(target: str) -> None:
     """Switch section on the next rerun."""
     st.session_state["section"] = target
+
+
+# --------------------------------------------------------------------------- #
+# Settings that survive a visit to another screen
+# --------------------------------------------------------------------------- #
+
+# Streamlit discards a widget's state as soon as the widget is not drawn in a
+# run, keyed or not, and leaving a screen is exactly that: a threshold set to
+# 90% came back at 80% after a look at the home page. The keys a screen hands
+# to `kept` are collected here as it draws them, and `app.py` re-asserts every
+# one of them at the top of each run, before any screen draws. A value written
+# through the Session State API is not cleaned up the way a widget's own state
+# is, and the widget picks it up when it is drawn again. The set is built from
+# the calls themselves: there is no list of kept keys to keep in step with the
+# screens.
+KEPT_KEYS = "_kept_keys"
+_UNSET = object()
+
+
+def _follows_mark(key: str) -> str:
+    return f"_kept_follows_{key}"
+
+
+def kept(key: str, default=_UNSET, *, follows=_UNSET, among=None) -> str:
+    """Register ``key`` as a setting kept for the whole session; return it.
+
+    Use it as a widget's key, ``st.slider(..., key=kept("x", 80))``, and give
+    the default here rather than as the widget's ``value``/``index``: a widget
+    given both a default and a Session State entry makes Streamlit warn, and
+    the entry is what wins anyway. Without ``default`` the widget picks its own
+    the first time, which is right for a selectbox or radio whose default is
+    the first option and for a checkbox off by default.
+
+    ``follows`` is for a setting whose default or whose options come from the
+    input: the molar mass of the protein picked, the list of loaded reads. Give
+    it whatever the setting depends on. While that stays the same the setting
+    is kept like any other; when it changes, the setting goes back to its
+    default, so that a molar mass typed for one protein is never shown against
+    the next one, and a choice that is no longer among the options is never
+    handed back to Streamlit. Only a printable summary of ``follows`` is
+    stored, through ``repr``, so pass something small: names, a number, not a
+    sequence file.
+
+    ``among`` is the gentler form for a choice among options that come from
+    the input, the names of the loaded sequences say: the choice is kept as
+    long as it is still offered, and only goes back to the default once it is
+    not, so that loading one more sequence does not undo the pick. For a
+    multiselect, the choices no longer offered are dropped and the others kept,
+    and the default comes back only if none of them is left.
+    """
+    st.session_state.setdefault(KEPT_KEYS, set()).add(key)
+    if follows is not _UNSET:
+        mark, now = _follows_mark(key), repr(follows)
+        # Absent means drawn for the first time: whatever is already under the
+        # key (a value restored from a session file, say) is left alone.
+        if mark in st.session_state and st.session_state[mark] != now:
+            st.session_state.pop(key, None)
+        st.session_state[mark] = now
+    if among is not None and key in st.session_state:
+        offered, held = list(among), st.session_state[key]
+        if isinstance(held, (list, tuple)):
+            still = [item for item in held if item in offered]
+            # Nothing of the old choice left means a different input, not a
+            # choice of nothing: back to the default then.
+            if held and not still:
+                st.session_state.pop(key)
+            else:
+                st.session_state[key] = still
+        elif held not in offered:
+            st.session_state.pop(key)
+    if default is not _UNSET:
+        st.session_state.setdefault(key, default)
+    return key
+
+
+def hold_kept() -> None:
+    """Re-assert every kept setting, so that a screen not drawn keeps its own.
+
+    Called by `app.py` once per run, before any screen draws.
+    """
+    for key in list(st.session_state.get(KEPT_KEYS, ())):
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
 
 
 # Body text colours of Streamlit's own light and dark themes, so text drawn

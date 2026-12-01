@@ -15,9 +15,9 @@ from __future__ import annotations
 import streamlit as st
 
 from compute import manual_sections
-from shell import FIT, Settings, load_manual
+from shell import FIT, Settings, kept, load_manual
 
-__version__ = "2026.11.12a"
+__version__ = "2026.12.01a"
 
 WHOLE = "Everything, in one page"
 
@@ -43,7 +43,8 @@ def render(settings: Settings) -> None:
     top = st.columns([3, 1])
     with top[0]:
         chosen = st.selectbox(
-            "Jump to", titles + [WHOLE], index=0, key="manual_section",
+            "Jump to", titles + [WHOLE],
+            key=kept("manual_section", among=titles + [WHOLE]),
             help="The manual is long on purpose: it documents what every number "
                  "means and how far to trust it. This shows one section at a "
                  "time.")

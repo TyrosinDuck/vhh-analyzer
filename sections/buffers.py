@@ -15,9 +15,9 @@ import streamlit as st
 
 import buffers as bf
 from compute import load_buffers_cached
-from shell import FIT, SECTIONS, Settings
+from shell import FIT, SECTIONS, Settings, kept
 
-__version__ = "2026.11.12c"
+__version__ = "2026.12.01a"
 
 V_RECIPE = "📖 From a recipe"
 V_CUSTOM = "🧪 Compose one"
@@ -48,7 +48,7 @@ def render(settings: Settings) -> None:
         st.warning(message, icon="⚠️")
 
     view = st.radio("View", VIEWS, horizontal=True,
-                    label_visibility="collapsed", key="buf_view")
+                    label_visibility="collapsed", key=kept("buf_view"))
     st.divider()
 
     if view == V_CUSTOM:
@@ -75,15 +75,15 @@ def _from_recipe(book: dict) -> None:
 
     top = st.columns([2, 1, 1])
     with top[0]:
-        name = st.selectbox("Recipe", list(recipes), key="buf_recipe")
+        name = st.selectbox("Recipe", list(recipes), key=kept("buf_recipe"))
     recipe = recipes[name]
     with top[1]:
-        volume = st.number_input("Final volume (mL)", 0.1, 1e6, 1000.0, 50.0,
-                                 key=f"buf_volume_{name}")
+        volume = st.number_input("Final volume (mL)", 0.1, 1e6, step=50.0,
+                                 key=kept(f"buf_volume_{name}", 1000.0))
     with top[2]:
         factor = st.number_input(
-            "Concentration (X)", 0.1, 1000.0, float(recipe["usual_stock"]),
-            1.0, key=f"buf_factor_{name}",
+            "Concentration (X)", 0.1, 1000.0, step=1.0,
+            key=kept(f"buf_factor_{name}", float(recipe["usual_stock"])),
             help="1 for the buffer as used. The recipe's usual stock factor "
                  "is the starting value.")
 
@@ -110,7 +110,7 @@ def _from_recipe(book: dict) -> None:
                     comp["compound"], offered,
                     format_func=lambda f, c=comp: (
                         f"{f} ({book['compounds'][c['compound']][f]})"),
-                    key=f"buf_form_{name}_{comp['compound']}")
+                    key=kept(f"buf_form_{name}_{comp['compound']}"))
 
     _results(book, recipe, volume, factor, forms,
              f"{name.replace(' ', '_')}_{factor:g}X_{volume:g}mL.csv",
@@ -132,7 +132,7 @@ def _custom(book: dict) -> None:
         return
 
     picked = st.multiselect(
-        "Compounds", list(compounds), key="cus_compounds",
+        "Compounds", list(compounds), key=kept("cus_compounds"),
         help="Only compounds listed in data/buffers/compounds.csv, because "
              "a molar mass is only as good as the formula behind it. Add "
              "what is missing to that file.")
@@ -142,21 +142,21 @@ def _custom(book: dict) -> None:
 
     head = st.columns([1, 1, 1])
     with head[0]:
-        volume = st.number_input("Final volume (mL)", 0.1, 1e6, 1000.0, 50.0,
-                                 key="cus_volume")
+        volume = st.number_input("Final volume (mL)", 0.1, 1e6, step=50.0,
+                                 key=kept("cus_volume", 1000.0))
     with head[1]:
         ph = st.number_input(
-            "pH to adjust to (0 = none)", 0.0, 14.0, 0.0, 0.1, format="%.2f",
-            key="cus_ph",
+            "pH to adjust to (0 = none)", 0.0, 14.0, step=0.1, format="%.2f",
+            key=kept("cus_ph", 0.0),
             help="Only a pH you set yourself with the reagent beside it. "
                  "This screen never computes a pH or an acid/base ratio.")
     with head[2]:
-        reagent = st.text_input("Adjust with", "HCl", key="cus_reagent",
+        reagent = st.text_input("Adjust with", key=kept("cus_reagent", "HCl"),
                                 disabled=ph == 0)
 
     sterilization = st.radio(
         "Sterilization", list(bf.STERILIZATION), horizontal=True,
-        key="cus_sterilization",
+        key=kept("cus_sterilization"),
         format_func=lambda s: {"filter": "Filter", "autoclave": "Autoclave",
                                "none": "None"}[s])
 
@@ -172,16 +172,16 @@ def _custom(book: dict) -> None:
                 st.caption("No formula: mass and % units only.")
         with row[1]:
             amount = st.number_input(
-                "Concentration", 0.0, 1e6, 0.0, 1.0, format="%.4f",
-                key=f"cus_amount_{compound}", label_visibility="collapsed")
+                "Concentration", 0.0, 1e6, step=1.0, format="%.4f",
+                key=kept(f"cus_amount_{compound}", 0.0), label_visibility="collapsed")
         with row[2]:
             units = (CUSTOM_UNITS if weighable
                      else [u for u in CUSTOM_UNITS if u not in bf.MOLAR])
-            unit = st.selectbox("Unit", units, key=f"cus_unit_{compound}",
+            unit = st.selectbox("Unit", units, key=kept(f"cus_unit_{compound}"),
                                 label_visibility="collapsed")
         with row[3]:
             form = st.selectbox(
-                "Form", forms, key=f"cus_form_{compound}",
+                "Form", forms, key=kept(f"cus_form_{compound}"),
                 label_visibility="collapsed",
                 format_func=lambda f, c=compound: (
                     f"{f} ({compounds[c][f]})" if compounds[c][f] else f))

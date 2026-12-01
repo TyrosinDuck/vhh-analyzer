@@ -90,6 +90,33 @@ A new screen opens at its top, whichever button took you there. Staying on
 the same screen, by moving a control or pressing a button that does not
 change screen, keeps the page where it was.
 
+**Settings are kept for the whole session.** A threshold, a choice, a number
+typed into a field or the view a screen was left on stays as you set it when
+you go to another screen and come back: setting the CDR3 identity threshold of
+the clonal families to 90%, looking at the home page and returning finds it at
+90%, not back at its default. This lasts until the browser tab's session ends,
+which closing or reloading the tab does, and nothing of it is written anywhere
+(§13).
+
+Two kinds of setting go back to their default on purpose, when what they were
+set for changes:
+
+- **A default taken from your input.** The molar mass and the extinction
+  coefficient in Batch & QC start from the protein picked, the vector length in
+  the ligation calculator from the vector loaded, the chain of interest in
+  Structure from the file uploaded, and a few switches from how many sequences
+  are loaded, such as **Plot every sequence**. A value you typed is kept as
+  long as that input is the same, and replaced by the new default when it
+  changes, so that a molar mass typed for one protein is never shown against
+  the next one.
+- **A choice among your own items.** Picking one of the loaded sequences, one
+  of the reads or one of the chains is kept as long as it is still offered.
+  Loading one more sequence does not undo it; removing the one picked falls
+  back to the first.
+
+A setting of this kind changed while you were on another screen, for instance
+by loading other sequences, is noticed when you come back to its screen.
+
 The app follows your system's light or dark setting. To choose one regardless
 of the system, open the **⋮** menu at the top right and pick **Light**,
 **Dark** or **System**; the choice is kept by your browser, not by the app.
@@ -2433,7 +2460,13 @@ concentration a measurement is an amino-acid analysis, or an A280 read against
 a standard of known concentration.
 
 **Nothing is prefilled.** The extinction coefficient and the molar mass start
-empty unless a sequence fills them. An earlier version seeded them with
+empty unless a sequence fills them. When one does, they follow it: picking
+another protein replaces both with the new protein's values, including values
+you typed for the previous one. Until December 2026 they did not, and the
+previous protein's numbers stayed in the fields under the new name (§2,
+**Settings are kept for the whole session**). The same holds for the molar
+mass of the Convert and Couple views and for both fields of the purification
+balance. An earlier version seeded them with
 28000 /M/cm and 14000 Da, which are plausible for a VHH and have no source:
 typing an A280 with no sequence loaded then produced an mg/mL that looked
 exactly like one computed from a real sequence. The same applies to the
@@ -2769,7 +2802,11 @@ prefilled with the sequence mass so you only edit the digits that differ.
 Leaving it unticked keeps the line off the sheet entirely, which is the point:
 a batch sheet reporting a measured mass identical to the sequence, because
 nobody touched a prefilled box, would be the same failure in a different
-place.
+place. For the same reason the field follows the protein picked at the top:
+picking another one replaces it with the new sequence mass, rather than leaving
+the previous protein's in a field labelled measured. A record reloaded from its
+JSON file keeps its measured mass, since reloading does not change the protein
+picked.
 
 **This is not a certificate of analysis.** That term means something specific
 in regulated quality control: specifications, acceptance criteria, a release
@@ -4359,10 +4396,10 @@ or sent to a third party**. They are processed in the server's memory.
 
 What you give a screen is also kept in your browser session while you move
 between screens, so that coming back to a screen finds it as you left it: the
-analysis input, the Sanger chromatograms and their names, the settings of the
-Sanger screen. It is in the server's memory, it belongs to your session only,
-and it ends with the session, which closing or reloading the tab does. The
-Sanger screen also has a **Forget these files** button (§8.1d).
+analysis input, the Sanger chromatograms and their names, and the settings and
+numbers typed on every screen (§2). It is in the server's memory, it belongs to
+your session only, and it ends with the session, which closing or reloading the
+tab does. The Sanger screen also has a **Forget these files** button (§8.1d).
 
 Results are held in a short-lived cache (10 minutes, 8 entries for analyses,
 with per-item caps elsewhere) which exists only to keep the controls

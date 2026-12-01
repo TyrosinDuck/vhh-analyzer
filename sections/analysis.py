@@ -61,13 +61,13 @@ from compute import (aggregation_for, analyze_with_progress, annotation_for,
     tempfile, tg, tnp_profile_for, triage_for, vc)
 import sanger as sg
 import session as ses
-from shell import (ANALYSIS_FAMILIES, APP_NAME, AUTHOR, BUILD, CACHE_TTL,
-                   CODE, DOI, EXAMPLE, FIT, RELEASE, REPO_URL, VERSION, Settings,
+from shell import (ANALYSIS_FAMILIES, APP_NAME, AUTHOR, BUILD, CACHE_TTL, CODE,
+                   DOI, EXAMPLE, FIT, RELEASE, REPO_URL, VERSION, Settings,
                    anarci_requirement, anarci_status, current_sequences,
-                   data_download, fig_to_png, footer, go_to, runtime_versions,
-                   tabs_default, usage_prompt)
+                   data_download, fig_to_png, footer, go_to, kept,
+                   runtime_versions, tabs_default, usage_prompt)
 
-__version__ = "2026.11.24c"
+__version__ = "2026.12.01a"
 
 
 @dataclass
@@ -376,10 +376,11 @@ def _triage(r: Run) -> None:
         with tri_cols[0]:
             shown_groups = st.multiselect(
                 "Column groups", list(tg.COLUMN_GROUPS),
-                default=[g for g in tg.COLUMN_GROUPS if g != "Physico-chemical"])
+                key=kept("triage_groups", [g for g in tg.COLUMN_GROUPS
+                                           if g != "Physico-chemical"]))
         with tri_cols[1]:
             flagged_only = st.checkbox(
-                "Only sequences with a flag", value=False,
+                "Only sequences with a flag", key=kept("triage_flagged"),
                 help="Keeps the rows carrying a high-risk liability, an orphan "
                      "cysteine, an unusual framework residue, an "
                      "aggregation-prone region, or a polyreactivity percentile "
@@ -445,23 +446,24 @@ def _triage(r: Run) -> None:
             axis_choices = list(rk.AXES)
             picked = st.multiselect(
                 "Axes", axis_choices,
-                default=[c for c in rk.DEFAULT_AXES if c in axis_choices],
-                format_func=lambda c: rk.AXES[c].label, key="cmp_axes",
+                format_func=lambda c: rk.AXES[c].label,
+                key=kept("cmp_axes",
+                         [c for c in rk.DEFAULT_AXES if c in axis_choices]),
                 help="Only the columns where one end is defensibly better than "
                      "the other are offered. There is no good pI and no good "
                      "molecular weight, so those stay in the table.")
             gate_choices = list(tg.FLAG_COLUMNS)
             gated_on = st.multiselect(
                 "Gates", gate_choices,
-                default=[g for g in rk.DEFAULT_GATES if g in gate_choices],
-                format_func=lambda g: rk.GATE_LABELS.get(g, g), key="cmp_gates",
+                format_func=lambda g: rk.GATE_LABELS.get(g, g),
+                key=kept("cmp_gates",
+                         [g for g in rk.DEFAULT_GATES if g in gate_choices]),
                 help="Which flags you treat as disqualifying. Two are on by "
                      "default and both can be switched off: whether a flag "
                      "rules a candidate out depends on what the protein is "
                      "for.")
             exclude_gated = st.checkbox(
-                "Leave gated sequences out of the front", value=False,
-                key="cmp_exclude",
+                "Leave gated sequences out of the front", key=kept("cmp_exclude"),
                 help="Off, a gated sequence can sit on the front and can keep "
                      "another sequence off it. On, it is set aside entirely.")
 
@@ -560,12 +562,14 @@ def _triage(r: Run) -> None:
                     st.markdown("**Two axes at a time**")
                     pair = st.columns(2)
                     x_axis = pair[0].selectbox(
-                        "Horizontal", layers["axes"], index=0,
-                        format_func=lambda c: rk.AXES[c].label, key="cmp_x")
+                        "Horizontal", layers["axes"],
+                        format_func=lambda c: rk.AXES[c].label,
+                        key=kept("cmp_x", among=layers["axes"]))
                     y_options = [c for c in layers["axes"] if c != x_axis]
                     y_axis = pair[1].selectbox(
-                        "Vertical", y_options, index=0,
-                        format_func=lambda c: rk.AXES[c].label, key="cmp_y")
+                        "Vertical", y_options,
+                        format_func=lambda c: rk.AXES[c].label,
+                        key=kept("cmp_y", among=y_options))
                     st.image(png_pareto(values, x_axis, y_axis, front,
                                         gate_table), **FIT)
                     st.caption(
@@ -772,9 +776,10 @@ def _identity(r: Run) -> None:
         prof_names = list(sequences)
         if len(prof_names) > 1:
             show_all_prof = st.checkbox(f"Show all {len(prof_names)} sequences",
-                                        value=False, key="prof_all")
+                                        key=kept("prof_all"))
             prof_shown = prof_names if show_all_prof else [
-                st.selectbox("Sequence", prof_names, key="prof_pick")]
+                st.selectbox("Sequence", prof_names,
+                             key=kept("prof_pick", among=prof_names))]
         else:
             prof_shown = prof_names
         for name in prof_shown:
@@ -794,15 +799,17 @@ def _identity(r: Run) -> None:
 
         st.subheader("Predicted secondary structure")
         cf_window = st.slider("Chou–Fasman window", 3, 11,
-                              vc.DEFAULTS["chou_fasman_window"], 2, key="cf_window")
+                              step=2,
+                              key=kept("cf_window", vc.DEFAULTS["chou_fasman_window"]))
         # With many sequences, drawing every panel on every rerun is the single
         # slowest thing the app does, so only the selected one is shown by default.
         cf_names = list(sequences)
         if len(cf_names) > 1:
-            show_all_cf = st.checkbox(f"Show all {len(cf_names)} sequences", value=False,
-                                      key="cf_all")
+            show_all_cf = st.checkbox(f"Show all {len(cf_names)} sequences",
+                                      key=kept("cf_all"))
             cf_shown = cf_names if show_all_cf else [
-                st.selectbox("Sequence", cf_names, key="cf_pick")]
+                st.selectbox("Sequence", cf_names,
+                             key=kept("cf_pick", among=cf_names))]
         else:
             cf_shown = cf_names
 
@@ -947,7 +954,8 @@ def _identity(r: Run) -> None:
             # analysis family (the section selector) in this file's scope, and
             # shadowing it here would silently disable every later family block.
             gl_family = st.selectbox(
-                "Germline family", ["IGHV3", "all human heavy V"], index=0,
+                "Germline family", ["IGHV3", "all human heavy V"],
+                key=kept("germline_family"),
                 help="IGHV3 is the family VHHs belong to, so it is the fair "
                      "comparison. Searching all families rarely changes the answer.")
         fam_arg = None if gl_family == "all human heavy V" else gl_family
@@ -1019,7 +1027,7 @@ def _risk(r: Run) -> None:
 
         include_added = st.checkbox(
             "Include the motifs added on top of the in-house scale",
-            value=True,
+            key=kept("dev_added_motifs", True),
             help="Fragmentation (DP), RGD and hydrophobic patches are not part of the "
                  "original scoring scale; untick to reproduce its totals exactly.")
 
@@ -1181,10 +1189,12 @@ def _risk(r: Run) -> None:
             "they risk affinity, a liability you keep is often the right call.")
         rep_cols = st.columns([1, 1, 2])
         with rep_cols[0]:
-            rep_include_cdr = st.checkbox("Include CDR positions", value=True)
+            rep_include_cdr = st.checkbox("Include CDR positions",
+                                          key=kept("repair_cdr", True))
         rep_target = (list(sequences)[0] if len(sequences) == 1 else
                       rep_cols[1].selectbox("Sequence", list(sequences),
-                                            key="repair_target"))
+                                            key=kept("repair_target",
+                                                     among=list(sequences))))
 
         rep_seq = sequences[rep_target]
         rep_ann = annotations.get(rep_target)
@@ -1226,7 +1236,8 @@ def _risk(r: Run) -> None:
                 _default.append(suggestion["substitution"])
             picked = st.multiselect(
                 "Apply substitutions", list(doable["substitution"]),
-                default=_default,
+                key=kept("repair_picked", _default,
+                         follows=tuple(doable["substitution"])),
                 help="Defaults to one substitution per position, frameworks only, "
                      "the safe subset. Alternatives at the same position are listed "
                      "but not pre-selected, and picking two of them is refused "
@@ -1276,18 +1287,23 @@ def _risk(r: Run) -> None:
 
         agg_cols = st.columns(3)
         with agg_cols[0]:
-            agg_window = st.slider("Smoothing window", 3, 15,
-                                   int(vc.DEFAULTS["profile_window"]), step=2,
+            agg_window = st.slider("Smoothing window", 3, 15, step=2,
+                                   key=kept("agg_window",
+                                            int(vc.DEFAULTS["profile_window"])),
                                    help="Wider smoothing finds longer stretches and "
                                         "hides short ones.")
         with agg_cols[1]:
             agg_threshold = st.slider("Aggregation-prone threshold", -1.0, 0.5,
-                                      float(vc.APR_THRESHOLD), step=0.05,
+                                      step=0.05,
+                                      key=kept("agg_threshold",
+                                               float(vc.APR_THRESHOLD)),
                                       help="A window scoring below this is called "
                                            "aggregation-prone. Negative leans prone, "
                                            "positive leans soluble.")
         with agg_cols[2]:
-            agg_show_all = st.checkbox("Plot every sequence", value=len(sequences) <= 4,
+            agg_show_all = st.checkbox("Plot every sequence",
+                                       key=kept("agg_all", len(sequences) <= 4,
+                                                follows=len(sequences) <= 4),
                                        help="Untick with many sequences; the summary "
                                             "table is computed either way.")
 
@@ -1743,7 +1759,7 @@ def _compare(r: Run) -> None:
         if other_names and heavy_names:
             align_all = st.checkbox(
                 f"Include the {len(other_names)} sequence(s) that are not antibody "
-                "domains", value=False,
+                "domains", key=kept("align_all"),
                 help="Off by default: mixing sequences of very different lengths "
                      "gives an alignment that is mostly gaps, and a logo to match. "
                      "VHH and conventional VH align together perfectly well and are "
@@ -1766,7 +1782,7 @@ def _compare(r: Run) -> None:
             # family only executes when it is the one open, so the button was pure
             # friction and has been removed.
             msa_wrap = st.slider(
-                "Positions per row", 20, 140, 60, step=5, key="msa_wrap",
+                "Positions per row", 20, 140, step=5, key=kept("msa_wrap", 60),
                 help="How many alignment columns each row carries. Fewer "
                      "positions per row means more rows and wider letters.")
             with st.spinner("Aligning…"):
@@ -1787,7 +1803,9 @@ def _compare(r: Run) -> None:
                                               for a in aln_anns.values())
             id_view = st.radio(
                 "Identity over", ["Full-length", "CDR3"] if has_cdr3
-                else ["Full-length"], horizontal=True, key="id_view",
+                else ["Full-length"], horizontal=True,
+                key=kept("id_view", among=["Full-length", "CDR3"] if has_cdr3
+                         else ["Full-length"]),
                 help="Full-length identity is mostly the frameworks, which vary "
                      "little between VHHs; CDR3 identity says whether two clones "
                      "are the same binder. Variants that differ only in their "
@@ -1837,7 +1855,8 @@ def _compare(r: Run) -> None:
             lg = st.columns([1, 1, 1])
             with lg[0]:
                 logo_type = st.selectbox(
-                    "Height", ["probability", "information"], index=0,
+                    "Height", ["probability", "information"],
+                    key=kept("logo_height"),
                     format_func=lambda t: "Frequency" if t == "probability"
                                           else "Information (bits)",
                     help="Frequency: letter height is the residue's share of the "
@@ -1846,13 +1865,14 @@ def _compare(r: Run) -> None:
                          "Schneider logo, where a mixed column stays short even if "
                          "one residue is commonest.")
             with lg[1]:
-                logo_wrap = st.slider("Positions per row", 20, 140, 65, step=5,
+                logo_wrap = st.slider("Positions per row", 20, 140, step=5,
+                                      key=kept("logo_wrap", 65),
                                       help="How many alignment columns each row "
                                            "carries. Fewer rows, wider letters.")
             with lg[2]:
                 logo_scheme = st.selectbox(
                     "Colours", ["chemistry", "charge", "hydrophobicity", "skylign_protein"],
-                    index=0)
+                    key=kept("logo_colours"))
 
             with st.spinner("Drawing the logo…"):
                 img_logo, logo_matrix = png_logo(aln_seqs, aln_anns, logo_type,
@@ -1878,19 +1898,24 @@ def _compare(r: Run) -> None:
         elif len(heavy_sequences) < 2 and not st.session_state.get("ref_paste", "").strip():
             st.info("Submit at least two sequences, or paste a reference below, to "
                     "compare against.")
-            st.text_area("Reference sequence (optional)", key="ref_paste", height=90,
+            st.text_area("Reference sequence (optional)",
+                         key=kept("ref_paste"), height=90,
                          placeholder="Paste the parent sequence here")
         else:
             ref_cols = st.columns([2, 1])
             with ref_cols[0]:
                 ref_choice = st.selectbox(
                     "Reference", list(heavy_sequences) + [",  paste one , "],
+                    key=kept("id_reference",
+                             among=list(heavy_sequences) + [",  paste one , "]),
                     help="Everything else is compared against this sequence.")
             with ref_cols[1]:
-                show_cdr_only = st.checkbox("CDR positions only", value=False)
+                show_cdr_only = st.checkbox("CDR positions only",
+                                            key=kept("id_cdr_only"))
 
             if ref_choice == ",  paste one , ":
-                pasted = st.text_area("Reference sequence", key="ref_paste", height=90,
+                pasted = st.text_area("Reference sequence",
+                                      key=kept("ref_paste"), height=90,
                                       placeholder="Paste the parent sequence here")
                 ref_seq, ref_name = pasted.strip(), "pasted reference"
                 others = dict(heavy_sequences)
@@ -1983,20 +2008,22 @@ def _compare(r: Run) -> None:
             with fam_cols[0]:
                 cutoff = st.slider(
                     "CDR3 identity threshold (%)", min_value=50, max_value=100,
-                    value=int(vc.FAMILY_DEFAULTS["cutoff"]), step=1,
+                    step=1, key=kept("family_cutoff",
+                                     int(vc.FAMILY_DEFAULTS["cutoff"])),
                     help="Two sequences at or above this identity belong to the same "
                          "family. 100% groups only strictly identical CDR3s.")
             with fam_cols[1]:
                 linkage_method = st.selectbox(
                     "Linkage", ["complete", "average"],
-                    index=0 if vc.FAMILY_DEFAULTS["linkage"] == "complete" else 1,
+                    key=kept("family_linkage", vc.FAMILY_DEFAULTS["linkage"]),
                     help="complete: every pair inside a family meets the threshold. "
                          "average: merges on the mean distance, more permissive, a "
                          "family may then contain pairs below the threshold.")
             with fam_cols[2]:
                 same_length = st.checkbox(
                     "Same CDR3 length only",
-                    value=bool(vc.FAMILY_DEFAULTS["require_same_length"]),
+                    key=kept("family_same_length",
+                             bool(vc.FAMILY_DEFAULTS["require_same_length"])),
                     help="Forces CDR3s of different lengths apart whatever their "
                          "alignment. Off by default: a one-residue indel is a "
                          "plausible sibling, not a new lineage.")
@@ -2149,22 +2176,27 @@ def _repertoire(r: Run) -> None:
                 rc = st.columns(3)
                 with rc[0]:
                     rare_thr = st.slider("Rare at or below", 0.001, 0.10,
-                                         float(rep.RARE_THRESHOLD), step=0.001,
-                                         format="%.3f")
+                                         step=0.001, format="%.3f",
+                                         key=kept("rare_threshold",
+                                                  float(rep.RARE_THRESHOLD)))
                 with rc[1]:
                     # The slider ends at the best-supported position in the
                     # matrix, read from it rather than written here: a hand-set
                     # ceiling of 1900 was a copy of one matrix's maximum, and
                     # would silently cut the range short on a bigger reference.
                     min_sup = st.slider("Minimum support", 0,
-                                        int(ref["max_support"]),
-                                        int(rep.MIN_SUPPORT), step=50,
+                                        int(ref["max_support"]), step=50,
+                                        key=kept("rare_min_support",
+                                                 int(rep.MIN_SUPPORT),
+                                                 follows=int(ref["max_support"])),
                                         help="Positions backed by fewer reference "
                                              "sequences than this are set aside "
                                              "rather than called rare.")
                 with rc[2]:
-                    rare_plot = st.checkbox("Plot each sequence",
-                                            value=len(heavy_sequences) <= 4)
+                    rare_plot = st.checkbox(
+                        "Plot each sequence",
+                        key=kept("rare_plot", len(heavy_sequences) <= 4,
+                                 follows=len(heavy_sequences) <= 4))
 
                 summary, flagged = rarity_tables(heavy_sequences, float(rare_thr),
                                                  int(min_sup))
@@ -2258,7 +2290,7 @@ def _repertoire(r: Run) -> None:
                     st.subheader("Amino-acid composition")
                     regions = st.multiselect(
                         "Regions", ["FR1", "CDR1", "FR2", "CDR2", "FR3", "CDR3", "FR4"],
-                        default=["CDR1", "CDR2", "CDR3"])
+                        key=kept("rare_regions", ["CDR1", "CDR2", "CDR3"]))
                     if regions:
                         st.image(png_composition(heavy_sequences, heavy_annotations,
                                                  tuple(regions)), **FIT)
@@ -2308,14 +2340,14 @@ def _closest_structure(r: Run) -> None:
     (st.warning if state["stale"] else st.caption)(state["message"])
 
     controls = st.columns(3)
-    top = controls[0].slider("Hits per sequence", 1, 20, sabdab.DEFAULT_TOP,
-                             key="sabdab_top")
+    top = controls[0].slider("Hits per sequence", 1, 20,
+                             key=kept("sabdab_top", sabdab.DEFAULT_TOP))
     include_vnar = controls[1].checkbox(
-        "Include shark VNAR entries", value=False, key="sabdab_vnar",
+        "Include shark VNAR entries", key=kept("sabdab_vnar"),
         help="VNARs are single domains but not VHHs. Off by default: a VNAR "
              "hit answers a question about a different molecule.")
-    minimum = controls[2].slider("Minimum identity (%)", 0, 100, 0,
-                                 key="sabdab_min",
+    minimum = controls[2].slider("Minimum identity (%)", 0, 100,
+                                 key=kept("sabdab_min", 0),
                                  help="Hide hits below this. Left at zero so "
                                       "that a sequence with no close relative "
                                       "shows its nearest anyway, which is "
@@ -2405,12 +2437,14 @@ def _outputs(r: Run) -> None:
         with col_a:
             avoid = st.multiselect(
                 "Restriction sites to avoid", sorted(vc.DEFAULT_AVOID_SITES),
-                default=sorted(vc.DEFAULT_AVOID_SITES),
+                key=kept("bt_avoid", sorted(vc.DEFAULT_AVOID_SITES)),
                 help="A codon creating one of these sites is swapped for a synonymous "
                      "one.")
         with col_b:
-            add_stop = st.checkbox("Append a stop codon (TAA)", value=True)
-            gc_max = st.slider("Maximum GC fraction", 0.45, 0.70, 0.60, 0.01)
+            add_stop = st.checkbox("Append a stop codon (TAA)",
+                                   key=kept("bt_stop", True))
+            gc_max = st.slider("Maximum GC fraction", 0.45, 0.70, step=0.01,
+                               key=kept("bt_gc_max", 0.60))
 
         sites = {k: vc.DEFAULT_AVOID_SITES[k] for k in avoid}
         fasta_parts = []
@@ -2466,12 +2500,13 @@ def _outputs(r: Run) -> None:
 
         fmt_cols = st.columns([1, 1, 1])
         with fmt_cols[0]:
-            fmt = st.selectbox("Format", list(ctm.FORMATS),
+            fmt = st.selectbox("Format", list(ctm.FORMATS), key=kept("ctor_format"),
                                help="\n\n".join(f"**{k}**, {v['note']}"
                                                  for k, v in ctm.FORMATS.items()))
         n_needed = ctm.FORMATS[fmt]["n_vhh"]
         with fmt_cols[1]:
-            first = st.selectbox("VHH", list(sequences), key="ctor_first")
+            first = st.selectbox("VHH", list(sequences),
+                                 key=kept("ctor_first", among=list(sequences)))
         second = None
         if n_needed == 2:
             with fmt_cols[2]:
@@ -2481,7 +2516,9 @@ def _outputs(r: Run) -> None:
                 else:
                     second = st.selectbox(
                         "Second VHH", list(sequences),
-                        index=min(1, len(sequences) - 1), key="ctor_second")
+                        key=kept("ctor_second",
+                                 list(sequences)[min(1, len(sequences) - 1)],
+                                 among=list(sequences)))
                     if second == first:
                         st.caption("Two copies of the same VHH is a bivalent "
                                    "construct, not a biparatopic one.")
@@ -2490,12 +2527,12 @@ def _outputs(r: Run) -> None:
         with lk_cols[0]:
             linker_name = st.selectbox(
                 "Linker between VHHs", list(ctm.LINKERS),
-                index=list(ctm.LINKERS).index("(GGGGS)3"),
+                key=kept("ctor_linker", "(GGGGS)3"),
                 disabled=n_needed == 1)
             st.caption(ctm.LINKERS[linker_name]["note"])
         with lk_cols[1]:
             tag_linker = st.text_input(
-                "Linker before each tag", value="GS",
+                "Linker before each tag", key=kept("ctor_tag_linker", "GS"),
                 help="Leave empty to fuse tags directly. Two or three residues is "
                      "usual and often just the cloning scar.")
 
@@ -2504,12 +2541,13 @@ def _outputs(r: Run) -> None:
             n_tag_names = st.multiselect(
                 "N-terminal tags",
                 [k for k, v in ctm.TAGS.items() if v["ends"] in ("N", "both")],
+                key=kept("ctor_n_tags"),
                 help="Applied in the order you pick them, reading N to C.")
         with tag_cols[1]:
             c_tag_names = st.multiselect(
                 "C-terminal tags",
                 [k for k, v in ctm.TAGS.items() if v["ends"] in ("C", "both")],
-                default=["His6"])
+                key=kept("ctor_c_tags", ["His6"]))
 
         with st.expander("Custom pieces, SpyTag2/3, a camelid hinge, anything else"):
             st.markdown(
@@ -2520,10 +2558,14 @@ def _outputs(r: Run) -> None:
                 "would discover only after the gene arrived, so paste the exact "
                 "sequence from your own construct here instead.")
             cu = st.columns(2)
-            custom_n = cu[0].text_input("Custom N-terminal peptide", value="")
-            custom_n_label = cu[0].text_input("Its label", value="custom-N")
-            custom_c = cu[1].text_input("Custom C-terminal peptide", value="")
-            custom_c_label = cu[1].text_input("Its label", value="custom-C")
+            custom_n = cu[0].text_input("Custom N-terminal peptide",
+                                        key=kept("ctor_custom_n", ""))
+            custom_n_label = cu[0].text_input(
+                "Its label", key=kept("ctor_custom_n_label", "custom-N"))
+            custom_c = cu[1].text_input("Custom C-terminal peptide",
+                                        key=kept("ctor_custom_c", ""))
+            custom_c_label = cu[1].text_input(
+                "Its label", key=kept("ctor_custom_c_label", "custom-C"))
 
         chosen = [(first, sequences[first])]
         if n_needed == 2 and second:
@@ -2578,9 +2620,9 @@ def _outputs(r: Run) -> None:
             with st.expander("Codon-optimised DNA for the whole construct"):
                 avoid_ct = st.multiselect(
                     "Restriction sites to avoid", sorted(vc.DEFAULT_AVOID_SITES),
-                    default=sorted(vc.DEFAULT_AVOID_SITES), key="ctor_avoid")
-                stop_ct = st.checkbox("Append a stop codon (TAA)", value=True,
-                                      key="ctor_stop")
+                    key=kept("ctor_avoid", sorted(vc.DEFAULT_AVOID_SITES)))
+                stop_ct = st.checkbox("Append a stop codon (TAA)",
+                                      key=kept("ctor_stop", True))
                 dna_ct = ctm.construct_dna(built, avoid=set(avoid_ct),
                                            add_stop=bool(stop_ct))
                 if dna_ct["back_translation_ok"]:
@@ -2636,7 +2678,8 @@ def _outputs(r: Run) -> None:
 
         include_cf = st.checkbox(
             "Include the per-sequence secondary-structure plots",
-            value=len(sequences) <= 6,
+            key=kept("report_cf", len(sequences) <= 6,
+                     follows=len(sequences) <= 6),
             help="One extra page per sequence. With many sequences this is most of the "
                  "file size and most of the build time.")
 
@@ -2953,31 +2996,39 @@ def render(settings: Settings) -> None:
 
         gc1, gc2, gc3 = st.columns(3)
         with gc1:
-            n_gen = st.number_input("How many", 1, 200, 10, 1)
-            seed = st.number_input("Random seed", 0, 10**6, 0, 1,
+            n_gen = st.number_input("How many", 1, 200, step=1,
+                                    key=kept("gen_n", 10))
+            seed = st.number_input("Random seed", 0, 10**6, step=1,
+                                   key=kept("gen_seed", 0),
                                    help="The same seed always gives the same set.")
         with gc2:
             fw_mode = st.radio("Frameworks", ["sample", "consensus"],
+                               key=kept("gen_frameworks"),
                                help="'sample' draws each position from its frequency "
                                     "column and gives a different framework every "
                                     "time; 'consensus' takes the most frequent "
                                     "residue, giving one canonical framework.")
             cdr_alpha = st.radio(
                 "CDR residues", ["natural", "no_cys", "uniform"],
+                key=kept("gen_cdr_residues"),
                 help="'natural' uses the reference set's own CDR composition; "
                      "'no_cys' is uniform over 19 residues; 'uniform' is all 20.")
         with gc3:
-            keep_hallmarks = st.checkbox("Enforce camelid hallmarks", value=True)
-            allow_fw_cys = st.checkbox("Allow cysteines in frameworks", value=False)
-            fixed_lengths = st.checkbox("Fix the CDR lengths", value=False)
+            keep_hallmarks = st.checkbox("Enforce camelid hallmarks",
+                                         key=kept("gen_hallmarks", True))
+            allow_fw_cys = st.checkbox("Allow cysteines in frameworks",
+                                       key=kept("gen_fw_cys"))
+            fixed_lengths = st.checkbox("Fix the CDR lengths",
+                                        key=kept("gen_fixed_lengths"))
 
         lengths = {}
         if fixed_lengths:
             lc = st.columns(3)
             for col, region, default in zip(lc, ("CDR1", "CDR2", "CDR3"), (8, 8, 17)):
                 with col:
-                    lengths[region] = st.number_input(f"{region} length", 2, 30,
-                                                      default, 1)
+                    lengths[region] = st.number_input(
+                        f"{region} length", 2, 30, step=1,
+                        key=kept(f"gen_length_{region}", default))
         else:
             st.caption("CDR lengths are drawn from the reference distribution, "
                        "CDR1 and CDR2 around 8 residues, CDR3 a mean of 17 with a "
@@ -3110,7 +3161,7 @@ def render(settings: Settings) -> None:
     FAMILIES = _FAMILIES
 
     chosen = st.radio("Section", list(FAMILIES), horizontal=True,
-                      label_visibility="collapsed", key="analysis_family")
+                      label_visibility="collapsed", key=kept("analysis_family"))
     family, tab_labels, family_blurb = FAMILIES[chosen]
     st.caption(family_blurb)
     # A guide step asks for one tab of the family it opens (see

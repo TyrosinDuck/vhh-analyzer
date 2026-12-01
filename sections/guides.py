@@ -20,10 +20,10 @@ from __future__ import annotations
 import streamlit as st
 
 import guides as gd
-from shell import (ANALYSIS_FAMILIES, FIT, SCREEN_VIEWS, Settings,
+from shell import (ANALYSIS_FAMILIES, FIT, SCREEN_VIEWS, Settings, kept,
                    screen_labels)
 
-__version__ = "2026.11.24c"
+__version__ = "2026.12.01a"
 
 
 def _open(step: gd.Step) -> None:
@@ -67,12 +67,11 @@ def render(settings: Settings) -> None:
         "to it.")
 
     keys = list(gd.GUIDES)
-    # `keep_` so the question stays chosen while the reader is away on a
-    # step's screen: Streamlit discards a widget's state once its screen
-    # stops being drawn, and `app.py` holds the keys with this prefix. Coming
-    # back to the guide after step 2 and finding the first guide selected is
-    # exactly the thing these guides exist to prevent.
-    chosen = st.selectbox("Question", keys, key="keep_guide_chosen",
+    # Kept so the question stays chosen while the reader is away on a step's
+    # screen: Streamlit discards a widget's state once its screen stops being
+    # drawn. Coming back to the guide after step 2 and finding the first guide
+    # selected is exactly the thing these guides exist to prevent.
+    chosen = st.selectbox("Question", keys, key=kept("keep_guide_chosen"),
                           format_func=lambda key: gd.GUIDES[key].title)
     guide = gd.GUIDES[chosen]
     labels = screen_labels()

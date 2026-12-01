@@ -24,10 +24,10 @@ import streamlit as st
 import bench as bn
 import vhh_core as vc
 from compute import analyze_one, classify_cached
-from shell import (AUTHOR, BENCH_VIEWS, DOI, FIT, SECTIONS, VERSION,
-                   Settings, current_sequences, data_download, usage_prompt)
+from shell import (AUTHOR, BENCH_VIEWS, DOI, FIT, SECTIONS, VERSION, Settings,
+                   current_sequences, data_download, kept, usage_prompt)
 
-__version__ = "2026.11.24a"
+__version__ = "2026.12.01a"
 
 # Named rather than reached by index. The dispatch below used VIEWS[0] to
 # VIEWS[3] with an else, so inserting a view in the middle silently moved every
@@ -113,7 +113,7 @@ def render(settings: Settings) -> None:
         "from the sequence, so none of those has to be typed again.")
 
     view = st.radio("View", VIEWS, horizontal=True, label_visibility="collapsed",
-                    key="bench_view")
+                    key=kept("bench_view"))
 
     draw, needs_sequence = _views()[view]
     if needs_sequence:
@@ -152,8 +152,12 @@ def _sequence_source(ph: float, method: str):
     # one tube would be ceremony.
     loaded = current_sequences()
     sources = ["From the analysis section", "Paste one here"]
-    source = st.radio("Sequence", sources, horizontal=True, key="bench_source",
-                      index=0 if loaded else 1,
+    # Back to the analysis list as soon as it has something in it, and to the
+    # paste box when it is emptied: what is kept is a choice between the two
+    # while the list stays as it was.
+    source = st.radio("Sequence", sources, horizontal=True,
+                      key=kept("bench_source", sources[0 if loaded else 1],
+                               follows=bool(loaded)),
                       label_visibility="collapsed")
 
     name, seq = None, None
@@ -165,11 +169,12 @@ def _sequence_source(ph: float, method: str):
         else:
             pick = st.columns([2, 3])
             with pick[0]:
-                name = st.selectbox("Protein", list(loaded), key="bench_seq")
+                name = st.selectbox("Protein", list(loaded),
+                                    key=kept("bench_seq", among=list(loaded)))
             seq = loaded[name]
     else:
         pasted = st.text_area(
-            "Protein sequence", key="bench_paste", height=110,
+            "Protein sequence", key=kept("bench_paste"), height=110,
             placeholder=">my VHH\nQVQLQESGGGLVQAGGSLRLSCAAS...",
             help="FASTA or a bare sequence. Only the first one is used: this "
                  "screen is about one tube.")
@@ -225,6 +230,16 @@ def _sequence_source(ph: float, method: str):
 
 
 # --------------------------------------------------------------------------
+def _mw_default(props: dict) -> float | None:
+    """The molar mass a field starts from: the sequence's, or nothing.
+
+    The fields that start from it are kept with `follows` on this value, so
+    picking another protein replaces what was there rather than leaving the
+    previous protein's mass in place under the new name.
+    """
+    return float(props["mw_da"]) if props else None
+
+
 def _quantify(t: Tube) -> None:
     props = t.props
 
@@ -238,20 +253,20 @@ def _quantify(t: Tube) -> None:
 
     left, right = st.columns(2)
     with left:
-        a280 = st.number_input("A280 measured", 0.0, 100.0, 0.500, 0.001,
-                               format="%.3f", key="q_a280")
-        dilution = st.number_input("Dilution factor", 1.0, 1000.0, 1.0, 1.0,
-                                   key="q_dil",
+        a280 = st.number_input("A280 measured", 0.0, 100.0, step=0.001,
+                               format="%.3f", key=kept("q_a280", 0.500))
+        dilution = st.number_input("Dilution factor", 1.0, 1000.0, step=1.0,
+                                   key=kept("q_dil", 1.0),
                                    help="1 for a neat sample. 10 if you "
                                         "measured 10 uL in 90 uL of buffer.")
-        path = st.number_input("Path length (cm)", 0.01, 10.0, 1.0, 0.01,
-                               key="q_path",
+        path = st.number_input("Path length (cm)", 0.01, 10.0, step=0.01,
+                               key=kept("q_path", 1.0),
                                help="1 cm for a cuvette. A NanoDrop pedestal "
                                     "already reports a 1 cm equivalent.")
     with right:
         cys_state = st.radio(
             "Cysteines", ["Cystines formed", "All reduced"], horizontal=True,
-            key="q_cys",
+            key=kept("q_cys"),
             help="The canonical VHH disulfide is formed in material from the "
                  "periplasm. Pairing two cysteines adds exactly 125 /M/cm, so "
                  "the gap is 125 times the number of disulfides: about 0.5% "
@@ -267,16 +282,17 @@ def _quantify(t: Tube) -> None:
             default_eps = float(props["ext_coeff_cystines"]
                                 if cys_state == "Cystines formed"
                                 else props["ext_coeff_reduced"])
-        eps = st.number_input("eps 280 (/M/cm)", 0.0, 1e7, default_eps, 10.0,
-                              key="q_eps",
+        eps = st.number_input("eps 280 (/M/cm)", 0.0, 1e7, step=10.0,
+                              key=kept("q_eps", default_eps, follows=default_eps),
                               placeholder="from a sequence, or type it")
         # Whether the coefficient is a ProtParam prediction or the user's own
         # number decides what the result below may be called.
         _eps_from_sequence = (default_eps is not None
                               and eps == default_eps)
         mw = st.number_input("Molar mass (Da)", 0.0, 1e7,
-                             float(props["mw_da"]) if props else None, 1.0,
-                             key="q_mw",
+                             step=1.0,
+                             key=kept("q_mw", _mw_default(props),
+                                      follows=_mw_default(props)),
                              placeholder="from a sequence, or type it")
 
     if not eps or not mw:
@@ -289,10 +305,10 @@ def _quantify(t: Tube) -> None:
     more = st.columns(2)
     with more[0]:
         volume = st.number_input("Sample volume (uL), optional", 0.0, 1e6,
-                                 0.0, 10.0, key="q_vol")
+                                 step=10.0, key=kept("q_vol", 0.0))
     with more[1]:
-        a260 = st.number_input("A260, optional", 0.0, 100.0, 0.0, 0.001,
-                               format="%.3f", key="q_a260",
+        a260 = st.number_input("A260, optional", 0.0, 100.0, step=0.001,
+                               format="%.3f", key=kept("q_a260", 0.0),
                                help="Gives the 260/280 ratio, the cheap way to "
                                     "notice you are quantifying nucleic acid.")
 
@@ -337,11 +353,12 @@ def _quantify(t: Tube) -> None:
     dil = st.columns(3)
     with dil[0]:
         target = st.number_input("Target (mg/mL)", 0.0, 1000.0,
-                                 max(0.1, round(out["mg_per_ml"] / 2, 3)),
-                                 0.1, key="q_target")
+                                 step=0.1,
+                                 key=kept("q_target",
+                                          max(0.1, round(out["mg_per_ml"] / 2, 3))))
     with dil[1]:
-        target_vol = st.number_input("Final volume (uL)", 1.0, 1e6, 100.0, 10.0,
-                                     key="q_tvol")
+        target_vol = st.number_input("Final volume (uL)", 1.0, 1e6, step=10.0,
+                                     key=kept("q_tvol", 100.0))
     try:
         plan = bn.dilution_plan(out["mg_per_ml"], target, target_vol)
     except ValueError as exc:
@@ -372,11 +389,11 @@ def _mass(t: Tube) -> None:
 
     cols = st.columns(3)
     with cols[0]:
-        measured = st.number_input("Measured mass (Da)", 0.0, 1e7, 0.0, 0.1,
-                                   format="%.2f", key="m_measured")
+        measured = st.number_input("Measured mass (Da)", 0.0, 1e7, step=0.1,
+                                   format="%.2f", key=kept("m_measured", 0.0))
     with cols[1]:
-        tolerance = st.number_input("Tolerance (Da)", 0.1, 100.0, 2.0, 0.1,
-                                    key="m_tol",
+        tolerance = st.number_input("Tolerance (Da)", 0.1, 100.0, step=0.1,
+                                    key=kept("m_tol", 2.0),
                                     help="How close counts as a match. Intact "
                                          "mass on a Q-TOF is often within 1-2 "
                                          "Da on a 14 kDa protein.")
@@ -460,15 +477,15 @@ def _conjugate(t: Tube) -> None:
         "worth remembering here.")
 
     choice = st.selectbox("Reagent", list(bn.REAGENTS) + ["Something else"],
-                          key="c_reagent")
+                          key=kept("c_reagent"))
     if choice == "Something else":
         custom = st.columns(2)
         with custom[0]:
-            reagent_mw = st.number_input("Molar mass (g/mol)", 1.0, 1e6, 500.0,
-                                         1.0, key="c_mw")
+            reagent_mw = st.number_input("Molar mass (g/mol)", 1.0, 1e6, step=1.0,
+                                         key=kept("c_mw", 500.0))
         with custom[1]:
-            vial_mg = st.number_input("Vial contents (mg)", 0.0, 1000.0, 1.0,
-                                      0.1, key="c_vial")
+            vial_mg = st.number_input("Vial contents (mg)", 0.0, 1000.0, step=0.1,
+                                      key=kept("c_vial", 1.0))
         st.caption(
             "Take the molar mass from the vendor's page or the certificate, "
             "not from a catalogue number. Only reagents whose mass was checked "
@@ -493,13 +510,15 @@ def _conjugate(t: Tube) -> None:
     # vial in 1.7 mL, which is not wrong but is not what anybody does.
     st.markdown("**Reconstitute the vial**")
     stock_cols = st.columns(3)
+    vial_default = float(reagent.get("vial_mg") or 2.0)
     with stock_cols[0]:
         vial = st.number_input("Vial contents (mg)", 0.0, 1000.0,
-                               float(reagent.get("vial_mg") or 2.0), 0.1,
-                               key="c_vialmg")
+                               step=0.1,
+                               key=kept("c_vialmg", vial_default,
+                                        follows=vial_default))
     with stock_cols[1]:
-        neat_mM = st.number_input("Reconstitute to (mM)", 0.001, 1000.0, 20.0,
-                                  1.0, key="c_neat",
+        neat_mM = st.number_input("Reconstitute to (mM)", 0.001, 1000.0, step=1.0,
+                                  key=kept("c_neat", 20.0),
                                   help="NHS esters hydrolyse in water. Make "
                                        "this concentrated, use it at once, and "
                                        "do not keep it.")
@@ -513,7 +532,7 @@ def _conjugate(t: Tube) -> None:
     work = st.columns(3)
     with work[0]:
         stock_mM = st.number_input("Working stock (mM)", 0.001, 1000.0,
-                                   min(2.0, neat_mM), 0.1, key="c_stock",
+                                   step=0.1, key=kept("c_stock", min(2.0, neat_mM)),
                                    help="What you actually pipette from. The "
                                         "reaction volume below is computed "
                                         "against this.")
@@ -530,16 +549,16 @@ def _conjugate(t: Tube) -> None:
     st.markdown("**The reaction**")
     react = st.columns(3)
     with react[0]:
-        volume = st.number_input("Protein volume (uL)", 0.1, 1e6, 100.0, 10.0,
-                                 key="c_vol")
+        volume = st.number_input("Protein volume (uL)", 0.1, 1e6, step=10.0,
+                                 key=kept("c_vol", 100.0))
     with react[1]:
-        concentration = st.number_input("Protein (mg/mL)", 0.001, 1000.0, 1.0,
-                                        0.1, key="c_conc",
+        concentration = st.number_input("Protein (mg/mL)", 0.001, 1000.0, step=0.1,
+                                        key=kept("c_conc", 1.0),
                                         help="The Quantify view works this out "
                                              "from an A280.")
     with react[2]:
-        excess = st.number_input("Molar excess of reagent", 0.1, 200.0, 20.0,
-                                 0.5, key="c_excess",
+        excess = st.number_input("Molar excess of reagent", 0.1, 200.0, step=0.5,
+                                 key=kept("c_excess", 20.0),
                                  help="A starting point, not a recommendation. "
                                       "The excess that gives the labelling you "
                                       "want is something you titrate.")
@@ -550,8 +569,8 @@ def _conjugate(t: Tube) -> None:
     else:
         # No fallback: an arbitrary 14000 Da would silently set the molar
         # excess of reagent, which is the one number this view exists to give.
-        mw = st.number_input("Protein molar mass (Da)", 1.0, 1e7, None, 1.0,
-                             key="c_pmw",
+        mw = st.number_input("Protein molar mass (Da)", 1.0, 1e7, step=1.0,
+                             key=kept("c_pmw", None),
                              placeholder="from a sequence, or type it")
         if not mw:
             st.info(
@@ -632,24 +651,23 @@ def _convert(t: Tube) -> None:
     units = list(bn.MASS_UNITS) + list(bn.MOLAR_UNITS)
     row = st.columns([2, 2, 1, 2])
     with row[0]:
-        value = st.number_input("Value", 0.0, 1e12, 1.0, 0.1, format="%.6f",
-                                key="cv_value")
+        value = st.number_input("Value", 0.0, 1e12, step=0.1, format="%.6f",
+                                key=kept("cv_value", 1.0))
     with row[1]:
-        unit_in = st.selectbox("From", units, index=units.index("mg/mL"),
-                               key="cv_in")
+        unit_in = st.selectbox("From", units, key=kept("cv_in", "mg/mL"))
     with row[2]:
         st.write("")
         st.markdown("→")
     with row[3]:
-        unit_out = st.selectbox("To", units, index=units.index("uM"),
-                                key="cv_out")
+        unit_out = st.selectbox("To", units, key=kept("cv_out", "uM"))
 
     crosses = ((unit_in in bn.MASS_UNITS) != (unit_out in bn.MASS_UNITS))
     mw = None
     if crosses:
         mw = st.number_input(
             "Molar mass (Da)", 0.0, 1e7,
-            float(props["mw_da"]) if props else None, 1.0, key="cv_mw",
+            step=1.0, key=kept("cv_mw", _mw_default(props),
+                               follows=_mw_default(props)),
             placeholder="from a sequence, or type it")
         if not mw:
             st.info(
@@ -692,7 +710,7 @@ def _convert(t: Tube) -> None:
     spin = st.columns(3)
     with spin[0]:
         radius = st.number_input(
-            "Rotor radius (mm)", 0.0, 1000.0, None, 1.0, key="cv_radius",
+            "Rotor radius (mm)", 0.0, 1000.0, step=1.0, key=kept("cv_radius", None),
             placeholder="from your rotor's manual",
             help="The distance from the axis to the point of the tube you "
                  "care about, usually the bottom. It differs between rotors "
@@ -700,16 +718,17 @@ def _convert(t: Tube) -> None:
                  "assumes one.")
     with spin[1]:
         direction = st.radio("Direction", ["rpm → g", "g → rpm"],
-                             horizontal=True, key="cv_dir",
+                             horizontal=True, key=kept("cv_dir"),
                              label_visibility="collapsed")
     with spin[2]:
         if direction == "rpm → g":
-            speed = st.number_input("Speed (rpm)", 0.0, 1e6, None, 100.0,
-                                    key="cv_rpm", placeholder="what you set")
+            speed = st.number_input("Speed (rpm)", 0.0, 1e6, step=100.0,
+                                    key=kept("cv_rpm", None),
+                                    placeholder="what you set")
             field = None
         else:
-            field = st.number_input("Field (x g)", 0.0, 1e7, None, 100.0,
-                                    key="cv_rcf",
+            field = st.number_input("Field (x g)", 0.0, 1e7, step=100.0,
+                                    key=kept("cv_rcf", None),
                                     placeholder="what the protocol asks for")
             speed = None
 
@@ -765,13 +784,14 @@ def _pair(t: Tube) -> None:
     left, right = st.columns(2)
     with left:
         st.markdown("**Protein A**, the one in the tube")
-        a_vol = st.number_input("Volume of A (uL)", 0.1, 1e6, 100.0, 10.0,
-                                key="pr_avol")
+        a_vol = st.number_input("Volume of A (uL)", 0.1, 1e6, step=10.0,
+                                key=kept("pr_avol", 100.0))
         a_conc = st.number_input("Concentration of A (mg/mL)", 0.0001, 1000.0,
-                                 1.0, 0.1, format="%.4f", key="pr_aconc")
+                                 step=0.1, format="%.4f", key=kept("pr_aconc", 1.0))
         a_mw = st.number_input(
             "Molar mass of A (Da)", 0.0, 1e7,
-            float(props["mw_da"]) if props else None, 1.0, key="pr_amw",
+            step=1.0, key=kept("pr_amw", _mw_default(props),
+                               follows=_mw_default(props)),
             placeholder="from a sequence, or type it",
             help="From the sequence picked at the top when there is one, "
                  "which is theoretical: computed from the sequence, not "
@@ -779,19 +799,19 @@ def _pair(t: Tube) -> None:
     with right:
         st.markdown("**Protein B**, the partner you add")
         b_conc = st.number_input("Concentration of B (mg/mL)", 0.0001, 1000.0,
-                                 2.0, 0.1, format="%.4f", key="pr_bconc")
+                                 step=0.1, format="%.4f", key=kept("pr_bconc", 2.0))
         # No fallback here either, and B never comes from the sequence picker:
         # it is the partner, not the protein the screen is pointed at. An
         # invented molar mass would set the volume to add, which is the one
         # number this view exists to give.
         b_mw = st.number_input(
-            "Molar mass of B (Da)", 0.0, 1e7, None, 1.0, key="pr_bmw",
+            "Molar mass of B (Da)", 0.0, 1e7, step=1.0, key=kept("pr_bmw", None),
             placeholder="from a sequence, or type it",
             help="Typed, because B is usually not the sequence this screen "
                  "is pointed at. Run it through the analysis section to get "
                  "its mass from its sequence.")
         ratio = st.number_input(
-            "Molar ratio B:A", 0.01, 100.0, 1.0, 0.1, key="pr_ratio",
+            "Molar ratio B:A", 0.01, 100.0, step=0.1, key=kept("pr_ratio", 1.0),
             help="1:1 for a stoichiometric couple. Above 1 drives the "
                  "reaction with an excess of B that a one-to-one couple "
                  "cannot consume.")
@@ -800,8 +820,7 @@ def _pair(t: Tube) -> None:
     # chemistry a given pair uses is a fact about the user's reaction. The
     # water itself is derived from a formula in `buffers`, not typed here.
     loses_water = st.checkbox(
-        "The bond is a condensation, so it releases one water", value=False,
-        key="pr_water",
+        "The bond is a condensation, so it releases one water", key=kept("pr_water"),
         help="True of an isopeptide bond, which is what a SpyTag/SpyCatcher "
              "pair forms. The app does not tabulate which pair does which: "
              "that is your chemistry, and a delta taken from a table nobody "
@@ -887,21 +906,23 @@ def _balance(t: Tube) -> None:
         # No fallback here either: every row of the balance below is scaled by
         # these two, so an arbitrary default would produce a whole table of
         # plausible-looking yields resting on nothing.
+        eps_default = (float(props["ext_coeff_cystines"]) if props else None)
         eps = st.number_input(
             "eps 280 (/M/cm)", 0.0, 1e7,
-            float(props["ext_coeff_cystines"]) if props else None, 10.0,
-            key="pb_eps",
+            step=10.0,
+            key=kept("pb_eps", eps_default, follows=eps_default),
             placeholder="from a sequence, or type it",
             help="Prefilled from the sequence, with the cystines formed. Used "
                  "for every step quantified by A280.")
         mw = st.number_input("Molar mass (Da)", 0.0, 1e7,
-                             float(props["mw_da"]) if props else None, 1.0,
-                             key="pb_mw",
+                             step=1.0,
+                             key=kept("pb_mw", _mw_default(props),
+                                      follows=_mw_default(props)),
                              placeholder="from a sequence, or type it")
     with right:
         culture = st.number_input(
-            "Culture volume (mL), optional", 0.0, 1e6, 0.0, 100.0,
-            key="pb_culture",
+            "Culture volume (mL), optional", 0.0, 1e6, step=100.0,
+            key=kept("pb_culture", 0.0),
             help="Turns the final pool into mg per litre of culture, which is "
                  "the number a platform is usually asked for.")
         st.caption(
@@ -1048,7 +1069,7 @@ def _plan(t: Tube) -> None:
 
     st.markdown("**What is needed**")
     ways = ["A mass", "A concentration and a volume"]
-    way = st.radio("Target", ways, horizontal=True, key="cp_way",
+    way = st.radio("Target", ways, horizontal=True, key=kept("cp_way"),
                    help="The second is the usual way a request arrives: so "
                         "many mL at so many mg/mL.")
     target_mg = target_conc = target_vol = None
@@ -1056,20 +1077,20 @@ def _plan(t: Tube) -> None:
     if way == ways[0]:
         with asked[0]:
             target_mg = st.number_input(
-                "Protein needed (mg)", 0.0, 1e6, None, 0.1, key="cp_mg",
+                "Protein needed (mg)", 0.0, 1e6, step=0.1, key=kept("cp_mg", None),
                 placeholder="how many mg")
     else:
         with asked[0]:
             target_conc = st.number_input(
-                "Concentration needed (mg/mL)", 0.0, 1000.0, None, 0.1,
-                key="cp_conc", placeholder="mg/mL")
+                "Concentration needed (mg/mL)", 0.0, 1000.0, step=0.1,
+                key=kept("cp_conc", None), placeholder="mg/mL")
         with asked[1]:
             target_vol = st.number_input(
-                "Volume needed (mL)", 0.0, 1e5, None, 0.1, key="cp_vol",
+                "Volume needed (mL)", 0.0, 1e5, step=0.1, key=kept("cp_vol", None),
                 placeholder="mL")
     with asked[2]:
         margin = st.number_input(
-            "Margin (%)", 0.0, 500.0, 0.0, 5.0, key="cp_margin",
+            "Margin (%)", 0.0, 500.0, step=5.0, key=kept("cp_margin", 0.0),
             help="Added to the target before dividing, for the material that "
                  "goes to assay aliquots and stays in the column. Yours to "
                  "set: nothing here knows what your steps lose.")
@@ -1083,7 +1104,7 @@ def _plan(t: Tube) -> None:
         "expression": "mg per litre expressed, plus the recovery",
     }
     route = st.radio(
-        "Route", list(bn.CULTURE_ROUTES), horizontal=True, key="cp_route",
+        "Route", list(bn.CULTURE_ROUTES), horizontal=True, key=kept("cp_route"),
         format_func=lambda key: labels[key],
         help="These must not be mixed. A final yield already has the "
              "purification losses inside it, so applying a recovery to it "
@@ -1093,7 +1114,7 @@ def _plan(t: Tube) -> None:
     measured = st.columns(3)
     with measured[0]:
         observed = st.number_input(
-            "Yield (mg/L)", 0.0, 1e5, None, 0.1, key="cp_yield",
+            "Yield (mg/L)", 0.0, 1e5, step=0.1, key=kept("cp_yield", None),
             placeholder="from a previous prep",
             help="The **Purification** view computes exactly this figure "
                  "from a preparation you have already run.")
@@ -1101,12 +1122,12 @@ def _plan(t: Tube) -> None:
     with measured[1]:
         if route == "expression":
             recovery = st.number_input(
-                "Recovery (%)", 0.0, 100.0, None, 1.0, key="cp_recovery",
+                "Recovery (%)", 0.0, 100.0, step=1.0, key=kept("cp_recovery", None),
                 placeholder="what purification kept")
     with measured[2]:
         flask = st.number_input(
-            "Working volume per flask (mL), optional", 0.0, 1e5, 0.0, 50.0,
-            key="cp_flask",
+            "Working volume per flask (mL), optional", 0.0, 1e5, step=50.0,
+            key=kept("cp_flask", 0.0),
             help="A property of your shaker, not of the protein. Turns the "
                  "volume into a number of flasks, rounded up.")
 
@@ -1280,13 +1301,12 @@ def _batch(t: Tube) -> None:
                 continue
             if key == "date":
                 written[key] = st.text_input(
-                    label, value=date.today().isoformat(), key=f"b_{key}",
+                    label, key=kept(f"b_{key}", date.today().isoformat()),
                     help=hint or None)
             else:
-                written[key] = st.text_input(label, value=default,
-                                             key=f"b_{key}",
+                written[key] = st.text_input(label, key=kept(f"b_{key}", default),
                                              help=hint or None)
-    written["notes"] = st.text_area("Notes", key="b_notes", height=70,
+    written["notes"] = st.text_area("Notes", key=kept("b_notes"), height=70,
                                     help="Anything the next person needs to "
                                          "know.")
 
@@ -1296,7 +1316,7 @@ def _batch(t: Tube) -> None:
         "carried over from the other views: a number you have not retyped is "
         "a number you have not checked.")
     routes = ["From the A280", "Determined another way"]
-    route = st.radio("Concentration", routes, horizontal=True, key="b_route",
+    route = st.radio("Concentration", routes, horizontal=True, key=kept("b_route"),
                      help="A concentration in mg/mL from an A280 is not a "
                           "measurement: it is a reading divided by a "
                           "predicted extinction coefficient. The sheet keeps "
@@ -1309,30 +1329,30 @@ def _batch(t: Tube) -> None:
     method = ""
     if route == routes[0]:
         with got[0]:
-            a280 = st.number_input("A280", 0.0, 100.0, 0.0, 0.001,
-                                   format="%.3f", key="b_a280")
+            a280 = st.number_input("A280", 0.0, 100.0, step=0.001,
+                                   format="%.3f", key=kept("b_a280", 0.0))
         with got[1]:
-            dilution = st.number_input("Dilution factor", 1.0, 1000.0, 1.0,
-                                       1.0, key="b_dil")
+            dilution = st.number_input("Dilution factor", 1.0, 1000.0, step=1.0,
+                                       key=kept("b_dil", 1.0))
         with got[2]:
-            path_cm = st.number_input("Path length (cm)", 0.01, 10.0, 1.0,
-                                      0.01, key="b_path")
+            path_cm = st.number_input("Path length (cm)", 0.01, 10.0, step=0.01,
+                                      key=kept("b_path", 1.0))
     else:
         dilution, path_cm = 1.0, 1.0
         with got[0]:
             mg_per_ml = st.number_input("Concentration (mg/mL)", 0.0, 1000.0,
-                                        0.0, 0.01, key="b_conc")
+                                        step=0.01, key=kept("b_conc", 0.0))
         with got[1]:
-            method = st.text_input("How", value="BCA", key="b_method",
+            method = st.text_input("How", key=kept("b_method", "BCA"),
                                    help="Named on the sheet, because a "
                                         "concentration without its method is "
                                         "not interpretable later.")
     with got[3]:
-        volume = st.number_input("Volume (uL)", 0.0, 1e6, 0.0, 10.0,
-                                 key="b_vol")
+        volume = st.number_input("Volume (uL)", 0.0, 1e6, step=10.0,
+                                 key=kept("b_vol", 0.0))
 
     cystines = st.checkbox(
-        "The canonical disulfide is formed", value=True, key="b_cys",
+        "The canonical disulfide is formed", key=kept("b_cys", True),
         help="Which extinction coefficient the concentration uses. True for "
              "material out of the periplasm.")
 
@@ -1340,14 +1360,17 @@ def _batch(t: Tube) -> None:
     # theoretical value rather than with a zero to retype. It stays behind a
     # checkbox all the same: a sheet that reports a measured mass identical to
     # the sequence, because nobody touched a prefilled box, is exactly the
-    # prediction-read-as-measurement this layout exists to prevent.
+    # prediction-read-as-measurement this layout exists to prevent. For the
+    # same reason it follows the protein picked: left alone, the previous
+    # protein's theoretical mass would sit in a field labelled measured.
     theoretical_da = float(props.get("mw_da") or 0.0)
-    confirmed = st.checkbox("Mass confirmed by MS", value=False, key="b_ms")
+    confirmed = st.checkbox("Mass confirmed by MS", key=kept("b_ms"))
     measured_da = None
     if confirmed:
         measured_da = st.number_input(
-            "Measured mass (Da)", 0.0, 1e7, theoretical_da, 0.1,
-            format="%.1f", key="b_mass",
+            "Measured mass (Da)", 0.0, 1e7, step=0.1,
+            format="%.1f",
+            key=kept("b_mass", theoretical_da, follows=theoretical_da),
             help="Prefilled with the sequence mass, so you only edit the "
                  "digits that differ.")
 
@@ -1443,15 +1466,15 @@ def _batch(t: Tube) -> None:
             st.code("\n".join(lines), language=None)
             how = st.columns(3)
             with how[0]:
-                copies = st.number_input("Labels", 1, 200, 24, 1,
-                                         key="b_lab_n")
+                copies = st.number_input("Labels", 1, 200, step=1,
+                                         key=kept("b_lab_n", 24))
             with how[1]:
                 cols = st.number_input(
-                    "Columns", 1, 8, bn.LABEL_SHEET["columns"], 1,
-                    key="b_lab_c")
+                    "Columns", 1, 8, step=1,
+                    key=kept("b_lab_c", bn.LABEL_SHEET["columns"]))
             with how[2]:
-                rws = st.number_input("Rows", 1, 20, bn.LABEL_SHEET["rows"],
-                                      1, key="b_lab_r")
+                rws = st.number_input("Rows", 1, 20, step=1,
+                                      key=kept("b_lab_r", bn.LABEL_SHEET["rows"]))
             # Width and height were parameters of `build_label_sheet` with no
             # widget, while this caption, the manual and the register all said
             # the whole grid was settable. Printing onto real stock is the one
@@ -1461,11 +1484,11 @@ def _batch(t: Tube) -> None:
             with size[0]:
                 label_w = st.number_input(
                     "Label width (mm)", 10.0, 200.0,
-                    float(bn.LABEL_SHEET["width_mm"]), 0.1, key="b_lab_w")
+                    step=0.1, key=kept("b_lab_w", float(bn.LABEL_SHEET["width_mm"])))
             with size[1]:
                 label_h = st.number_input(
                     "Label height (mm)", 10.0, 200.0,
-                    float(bn.LABEL_SHEET["height_mm"]), 0.1, key="b_lab_h")
+                    step=0.1, key=kept("b_lab_h", float(bn.LABEL_SHEET["height_mm"])))
             st.caption(
                 f"The grid is {bn.LABEL_SHEET['width_mm']:g} by "
                 f"{bn.LABEL_SHEET['height_mm']:g} mm by default, and all "

@@ -17,10 +17,10 @@ import streamlit as st
 
 import elsewhere as ew
 import reference as rf
-from shell import (FIT, Settings, data_download, embed_html,
-                   follow_app_theme, go_to)
+from shell import (FIT, Settings, data_download, embed_html, follow_app_theme,
+                   go_to, kept)
 
-__version__ = "2026.11.16a"
+__version__ = "2026.12.01a"
 
 VIEWS = ["🧬 Genetic code", "🔤 Amino acids", "🧰 Elsewhere"]
 
@@ -48,7 +48,7 @@ def render(settings: Settings) -> None:
         "exception and says so: it is a list of what this app does **not** "
         "compute, and who does.")
 
-    view = st.radio("View", VIEWS, horizontal=True, key="ref_view",
+    view = st.radio("View", VIEWS, horizontal=True, key=kept("ref_view"),
                     label_visibility="collapsed")
     st.divider()
 
@@ -123,12 +123,12 @@ def _genetic_code() -> None:
 
     table = rf.genetic_code()
     picked = st.multiselect(
-        "Filter by amino acid", sorted(set(table["name"])), default=[],
-        key="ref_code_filter",
+        "Filter by amino acid", sorted(set(table["name"])),
+        key=kept("ref_code_filter", []),
         help="Leave empty for all 64.")
     if picked:
         table = table[table["name"].isin(picked)]
-    only_rare = st.checkbox("Only the rare ones", key="ref_code_rare")
+    only_rare = st.checkbox("Only the rare ones", key=kept("ref_code_rare"))
     if only_rare:
         table = table[table["rare_in_ecoli"]]
 
@@ -171,7 +171,7 @@ def _aminoacids() -> None:
             "copied with the rest of the app. The table below still works.")
 
     families = ["All"] + sorted(set(table["family"]))
-    family = st.radio("Family", families, horizontal=True, key="ref_aa_family")
+    family = st.radio("Family", families, horizontal=True, key=kept("ref_aa_family"))
     shown = table if family == "All" else table[table["family"] == family]
 
     if ph is not None:

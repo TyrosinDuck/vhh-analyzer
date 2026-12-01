@@ -17,9 +17,9 @@ import streamlit as st
 import cloning as cl
 from compute import (derive_layout_cached, load_plasmid_cached, plan_cloning_cached,
                      png_plasmid_map, primer_report_cached)
-from shell import FIT, Settings, data_download, footer
+from shell import FIT, Settings, data_download, footer, kept
 
-__version__ = "2026.11.18a"
+__version__ = "2026.12.01a"
 
 
 def render(settings: Settings) -> None:
@@ -40,7 +40,7 @@ def render(settings: Settings) -> None:
     st.subheader("1 · Recipient vector")
     bundled = cl.list_bundled_plasmids()
     backbone_name = st.selectbox("Vector", list(bundled) + ["Upload my own…"],
-                                 index=0)
+                                 key=kept("cl_vector"))
 
     payload, display_name = None, backbone_name
     if backbone_name == "Upload my own…":
@@ -122,7 +122,7 @@ def render(settings: Settings) -> None:
     # pasted. The slot is filled again further down, once the plan exists, with
     # the usable enzyme sites drawn on it.
     view = st.radio("Map view", ["Cloning region", "Whole plasmid"],
-                    horizontal=True, key="map_view")
+                    horizontal=True, key=kept("map_view"))
     map_slot, map_caption = st.empty(), st.empty()
 
     def draw_map(sites=()):
@@ -161,7 +161,7 @@ def render(settings: Settings) -> None:
     donor_kind = st.radio(
         "What are you pasting",
         ["A plasmid that carries the VHH", "A VHH fragment amplified with primers"],
-        horizontal=True)
+        horizontal=True, key=kept("cl_donor_kind"))
     donor_is_plasmid = donor_kind.startswith("A plasmid")
 
     if donor_is_plasmid:
@@ -186,7 +186,8 @@ def render(settings: Settings) -> None:
 
     if "pending_donor_dna" in st.session_state:
         st.session_state["donor_dna_box"] = st.session_state.pop("pending_donor_dna")
-    donor_text = st.text_area("Donor DNA (5'→3')", height=150, key="donor_dna_box",
+    donor_text = st.text_area("Donor DNA (5'→3')", height=150,
+                              key=kept("donor_dna_box"),
                               placeholder="ATGAAATACCTATTGCCTACGGCAGCCGCT…")
     donor_dna = re.sub(r"[^ACGTacgt]", "", donor_text or "").upper()
     if donor_dna:
@@ -417,25 +418,25 @@ def _ligation(plasmid) -> None:
     with left:
         st.markdown("**Vector**")
         vector_ng = st.number_input("Mass in the reaction (ng)", 0.0, 1e6,
-                                    50.0, 5.0, key="lg_vng")
+                                    step=5.0, key=kept("lg_vng", 50.0))
         default_bp = int(len(plasmid["record"].seq)) if plasmid else 0
         vector_bp = st.number_input(
             "Length (bp)", 1, 10_000_000,
-            default_bp or None, 1, key="lg_vbp",
+            step=1, key=kept("lg_vbp", default_bp or None, follows=default_bp),
             placeholder="from the loaded vector, or type it",
             help="Filled in from the vector loaded in step 1. For a cut "
                  "backbone, type the length of the fragment you gel-purified "
                  "rather than that of the whole plasmid.")
     with right:
         st.markdown("**Insert**")
-        insert_bp = st.number_input("Length (bp)", 1, 10_000_000, None, 1,
-                                    key="lg_ibp",
+        insert_bp = st.number_input("Length (bp)", 1, 10_000_000, step=1,
+                                    key=kept("lg_ibp", None),
                                     placeholder="length of your fragment")
-        insert_conc = st.number_input("Concentration (ng/uL)", 0.0, 1e5, 20.0,
-                                      1.0, key="lg_iconc")
+        insert_conc = st.number_input("Concentration (ng/uL)", 0.0, 1e5,
+                                      step=1.0, key=kept("lg_iconc", 20.0))
 
     ratio = st.slider(
-        "Molar ratio, insert to vector", 0.5, 10.0, 3.0, 0.5, key="lg_ratio",
+        "Molar ratio, insert to vector", 0.5, 10.0, step=0.5, key=kept("lg_ratio", 3.0),
         help="A starting point that protocols give and that people titrate, "
              "not a recommendation: efficiency depends on the ends, the "
              "enzyme and the incubation, none of which this knows.")

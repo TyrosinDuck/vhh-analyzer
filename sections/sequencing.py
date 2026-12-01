@@ -19,9 +19,9 @@ import streamlit as st
 import demo
 import sanger as sg
 from compute import png_quality, process_ab1, quality_table_for
-from shell import FIT, Settings, data_download, go_to
+from shell import FIT, Settings, data_download, go_to, kept
 
-__version__ = "2026.11.24b"
+__version__ = "2026.12.01a"
 
 
 # Where the uploaded chromatograms are kept between visits to this screen, as
@@ -31,18 +31,6 @@ __version__ = "2026.11.24b"
 # held in the session like the reads' names and the example run are: in the
 # server's memory, for as long as the browser tab is open, and nowhere else.
 KEPT_FILES = "ab1_kept"
-
-# The reading settings, keyed with the `keep_` prefix that `app.py` holds on to
-# while the screen is not drawn. Their defaults are put in place before the
-# widgets exist, rather than passed as each widget's value: a widget given both
-# a value and a Session State entry warns, and the entry is what survives.
-SETTING_DEFAULTS = {
-    "keep_sanger_vector": lambda: sg.DEFAULTS["vector"],
-    "keep_sanger_mott": lambda: sg.DEFAULTS["mott_cutoff"],
-    "keep_sanger_min_len": lambda: sg.DEFAULTS["min_trimmed_len"],
-    "keep_sanger_min_phred": lambda: sg.DEFAULTS["min_mean_phred"],
-}
-
 
 def _remember_uploads() -> None:
     """Keep what the uploader now holds, or forget it if it was emptied.
@@ -217,16 +205,16 @@ def render(settings: Settings) -> None:
     ab1_files = st.file_uploader("Chromatograms (.ab1)", type=["ab1"],
                                  accept_multiple_files=True, key="ab1_uploader",
                                  on_change=_remember_uploads)
-    kept = st.session_state.get(KEPT_FILES)
+    kept_files = st.session_state.get(KEPT_FILES)
     if ab1_files:
         uploaded = tuple((f.name, f.getvalue()) for f in ab1_files)
-    elif kept:
+    elif kept_files:
         # Back on the screen after a visit elsewhere: the uploader is empty
         # again, the files are not.
-        uploaded = kept
+        uploaded = kept_files
         held = st.columns([5, 2])
         with held[0]:
-            st.info(f"**{len(kept)} chromatogram(s) uploaded earlier in this "
+            st.info(f"**{len(kept_files)} chromatogram(s) uploaded earlier in this "
                     "session are still loaded.** Uploading files again "
                     "replaces them.", icon="📎")
         with held[1]:
@@ -267,31 +255,36 @@ def render(settings: Settings) -> None:
                     help="The same six .ab1 files, to open in a chromatogram "
                          "viewer or to run through your own pipeline.")
 
-    for key, default in SETTING_DEFAULTS.items():
-        st.session_state.setdefault(key, default())
     opts = st.columns(4)
     with opts[0]:
         # The list is the bundled maps, now five rather than the two that had
         # hand-written entries, so it is sorted by name and index 0 is no longer
-        # the default vector. The default is put in place by name above.
+        # the default vector. The default is put in place by name, through `kept`.
+        # The keys of these four settings still carry the `keep_` prefix that
+        # kept them before every screen's settings were kept the same way.
         vector_names = list(sg.VECTORS)
+        kept("keep_sanger_vector", sg.DEFAULTS["vector"])
         if st.session_state["keep_sanger_vector"] not in vector_names:
             st.session_state["keep_sanger_vector"] = vector_names[0]
         vector = st.selectbox(
-            "Vector", vector_names, key="keep_sanger_vector",
+            "Vector", vector_names, key=kept("keep_sanger_vector"),
             help="Determines which tags are expected after the VHH. The layout is "
                  "read from the vector's own map.")
     with opts[1]:
         mott_cutoff = st.slider("Trim cutoff", 0.01, 0.20, step=0.01,
-                                key="keep_sanger_mott",
+                                key=kept("keep_sanger_mott",
+                                         sg.DEFAULTS["mott_cutoff"]),
                                 help="Mott algorithm error-probability cutoff. "
                                      "Lower is stricter.")
     with opts[2]:
         min_len = st.number_input("Min trimmed length (nt)", 50, 800,
-                                  step=10, key="keep_sanger_min_len")
+                                  step=10,
+                                  key=kept("keep_sanger_min_len",
+                                           sg.DEFAULTS["min_trimmed_len"]))
     with opts[3]:
         min_phred = st.number_input("Min mean Phred", 5, 50, step=1,
-                                    key="keep_sanger_min_phred")
+                                    key=kept("keep_sanger_min_phred",
+                                             sg.DEFAULTS["min_mean_phred"]))
     st.caption(f"{vector} layout: " + " → ".join(sg.VECTORS[vector]["layout"]))
     # The stretch after the last annotated tag is read from the vector's
     # sequence, so say so: on this screen everything else in the layout comes
@@ -408,10 +401,12 @@ def render(settings: Settings) -> None:
             unique_first = usable_df[usable_df["duplicate_of"] == ""]["read"].tolist()
             chosen = st.multiselect(
                 "Sequences to analyse", usable_df["read"].tolist(),
-                default=unique_first,
+                key=kept("sanger_send", unique_first,
+                         follows=tuple(usable_df["read"])),
                 help="Duplicates are left out by default, one entry per unique "
                      "protein sequence.")
-            replace = st.checkbox("Replace what is already loaded there", value=True)
+            replace = st.checkbox("Replace what is already loaded there",
+                                  key=kept("sanger_replace", True))
             if st.button("Send selected to analysis", type="primary",
                          disabled=not chosen, **FIT):
                 picked = usable_df[usable_df["read"].isin(chosen)]

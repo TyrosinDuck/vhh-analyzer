@@ -1603,7 +1603,7 @@ def test_the_corrected_sentences_stay_corrected():
     bench_src = (ROOT / "bench.py").read_text(encoding="utf-8")
     assert "All four values are settable from the screen" in bench_src
     screen = (ROOT / "sections" / "bench.py").read_text(encoding="utf-8")
-    assert 'key="b_lab_w"' in screen and 'key="b_lab_h"' in screen
+    assert '"b_lab_w"' in screen and '"b_lab_h"' in screen
 
 
 def test_a_non_antibody_chain_is_not_promised_to_be_one_piece():

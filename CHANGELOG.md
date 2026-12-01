@@ -94,6 +94,38 @@ ran, from its Zenodo record.
 
 ### Fixed
 
+- **Settings went back to their default after a visit to another screen.**
+  Setting the CDR3 identity threshold of the clonal families to 90%, opening
+  the home page and coming back found it at 80% again, and the same was true
+  of every setting on every screen: thresholds, choices, the numbers typed
+  into Batch & QC, Plates or Phage, the view a screen was left on. Streamlit
+  discards a widget's state as soon as the widget is not drawn, keyed or not.
+  Only the four Sanger settings and the Guides question escaped, through the
+  `keep_` prefix. Every setting now goes through a new `shell.kept`, which
+  records its key as the screen draws it, and `app.py` re-asserts every
+  recorded key before any screen draws (`shell.hold_kept`). The keys are
+  collected from the calls, not listed anywhere, and the `keep_` prefix loop
+  is gone; the five keys that used it keep their names. A setting whose
+  default comes from the input is kept with `follows=`, and goes back to its
+  default when that input changes; a choice among the loaded sequences, reads
+  or chains is kept with `among=`, as long as it is still offered. The
+  defaults moved from the widgets to `kept`, since a widget given both makes
+  Streamlit warn. `tests/test_kept_settings.py` drives the case that found
+  it, fails on the previous code with the threshold back at 80, and checks
+  that every setting drawn in `sections/` is kept, so the next screen's are
+  too. Section 2 of the manual says what is kept and what is reset.
+- **Batch & QC kept the previous protein's molar mass and extinction
+  coefficient.** Found while doing the above. Those fields are prefilled from
+  the protein picked at the top, and picking another one changed the caption
+  but left the first protein's numbers in the fields, under the new name:
+  caplacizumab's 13842.31 Da stayed when cAbLys3 (13992.2 Da) was picked. A
+  keyed widget whose default changes keeps its old value. The
+  concentration was then labelled as computed from the user's own
+  coefficient rather than the sequence's, so it was not presented as
+  predicted, but the number was the wrong protein's. Quantify, Convert,
+  Couple, the purification balance and the batch sheet's measured mass now
+  follow the protein picked; a value typed by hand is kept until the protein
+  changes. A batch record reloaded from JSON keeps its measured mass.
 - **Changing screen kept the page scrolled where it was.** Streamlit draws
   the new screen in the page as it was, so a button clicked at the bottom of
   a long screen, a guide's last steps or *Send selected to analysis* under

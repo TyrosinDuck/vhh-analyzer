@@ -13,9 +13,9 @@ import codons as cdn
 import vhh_core as vc
 from compute import (diagnose_gene, gc_fix_for, gc_profiles_for, gene_summary,
                      png_gc_comparison, png_gene_diagnosis)
-from shell import EXAMPLE, FIT, Settings, data_download, go_to
+from shell import EXAMPLE, FIT, Settings, data_download, go_to, kept
 
-__version__ = "2026.11.16a"
+__version__ = "2026.12.01a"
 
 
 def render_gene_detail(name, gene_dna, diag, expected, cluster_window, gc_window):
@@ -82,15 +82,15 @@ def render_gene_detail(name, gene_dna, diag, expected, cluster_window, gc_window
         fx = st.columns([1, 1, 1])
         with fx[2]:
             min_usage = st.slider(
-                "Minimum E. coli usage of the substitute (%)", 0, 50,
-                int(cdn.MIN_USAGE * 100), step=5, key=f"usage_{name}",
+                "Minimum E. coli usage of the substitute (%)", 0, 50, step=5,
+                key=kept(f"usage_{name}", int(cdn.MIN_USAGE * 100)),
                 help="The safeguard against trading a GC problem for a codon "
                      "one. A substitute must carry at least this share of its "
                      "amino acid in E. coli. Leucine's CTG carries 50% and TTA "
                      "13%, so a floor of 20% refuses that swap.") / 100
         with fx[0]:
             strategy = st.radio(
-                "How far to go", ["minimal", "maximal"], key=f"strat_{name}",
+                "How far to go", ["minimal", "maximal"], key=kept(f"strat_{name}"),
                 format_func=lambda x: ("Minimal, stop once the band is cleared"
                                        if x == "minimal"
                                        else "Maximal, swap everything possible"),
@@ -102,7 +102,7 @@ def render_gene_detail(name, gene_dna, diag, expected, cluster_window, gc_window
         with fx[1]:
             fix_avoid = st.multiselect(
                 "Restriction sites to preserve", sorted(vc.DEFAULT_AVOID_SITES),
-                default=sorted(vc.DEFAULT_AVOID_SITES), key=f"gcfix_{name}",
+                key=kept(f"gcfix_{name}", sorted(vc.DEFAULT_AVOID_SITES)),
                 help="No suggestion will create one of these.")
 
         fix = gc_fix_for(gene_dna, gc_window, strategy, tuple(sorted(fix_avoid)),
@@ -248,13 +248,13 @@ def render(settings: Settings) -> None:
     gset = st.columns(3)
     with gset[0]:
         g_cluster = st.slider("Cluster window (codons)", 2, 20,
-                              int(cdn.CLUSTER_WINDOW), key="g_cluster")
+                              key=kept("g_cluster", int(cdn.CLUSTER_WINDOW)))
     with gset[1]:
-        g_gcwin = st.slider("GC window (nt)", 15, 120, int(cdn.GC_WINDOW), step=5,
-                            key="g_gcwin")
+        g_gcwin = st.slider("GC window (nt)", 15, 120, step=5,
+                            key=kept("g_gcwin", int(cdn.GC_WINDOW)))
     with gset[2]:
         g_expected = st.text_input(
-            "Expected protein (optional)", key="g_expected",
+            "Expected protein (optional)", key=kept("g_expected"),
             help="Compared against the translation of the sequence selected "
                  "below. Worth doing: a mismatch makes everything else beside "
                  "the point.")
@@ -283,7 +283,8 @@ def render(settings: Settings) -> None:
             st.divider()
             picked = (list(gene_seqs)[0] if len(gene_seqs) == 1
                       else st.selectbox("Look at one in detail", list(gene_seqs),
-                                        key="gene_pick"))
+                                        key=kept("gene_pick",
+                                                 among=list(gene_seqs))))
             gene_dna = gene_seqs[picked]
             try:
                 diag = diagnose_gene(gene_dna, g_expected.strip(),

@@ -130,38 +130,38 @@ st.set_page_config(page_title=APP_NAME, page_icon=APP_ICON, layout="wide")
 REQUIRED_MODULES = {"vhh_core": "2026.11.24a", "sanger": "2026.11.24a",
                     "session": "2026.11.24a",
                     "provenance": "2026.11.23a",
-                    "sections.provenance": "2026.11.17b",
+                    "sections.provenance": "2026.12.01a",
                     "cloning": "2026.11.23a", "generator": "2026.11.17a",
                     "constructs": "2026.11.23a",
                     "repertoire": "2026.11.16a",
                     "triage": "2026.11.16a", "ranking": "2026.11.17a", "codons": "2026.11.17a",
                     "library": "2026.11.13b", "structure": "2026.11.16a",
-                    "shell": "2026.11.24g", "compute": "2026.11.23a",
+                    "shell": "2026.12.01a", "compute": "2026.11.23a",
                     "af3": "2026.11.17a",
                     "demo": "2026.11.16a",
                     "reference": "2026.11.12a",
-                    "sections.analysis": "2026.11.24c",
+                    "sections.analysis": "2026.12.01a",
                     "specificity": "2026.11.23a",
                     "tnp": "2026.11.19a",
                     "sabdab": "2026.11.12a",
                     "elsewhere": "2026.11.12b",
-                    "sections.bench": "2026.11.24a",
-                    "sections.phage": "2026.11.23a",
+                    "sections.bench": "2026.12.01a",
+                    "sections.phage": "2026.12.01a",
                     "plates": "2026.11.23a",
-                    "sections.plates": "2026.11.23a",
-                    "sections.buffers": "2026.11.12c",
+                    "sections.plates": "2026.12.01a",
+                    "sections.buffers": "2026.12.01a",
                     "buffers": "2026.11.12b",
-                    "sections.reference": "2026.11.16a",
+                    "sections.reference": "2026.12.01a",
                     "bench": "2026.11.23a",
-                    "sections.cloning": "2026.11.18a",
-                    "sections.genes": "2026.11.16a",
+                    "sections.cloning": "2026.12.01a",
+                    "sections.genes": "2026.12.01a",
                     "guides": "2026.11.24c",
-                    "sections.guides": "2026.11.24c",
+                    "sections.guides": "2026.12.01a",
                     "sections.home": "2026.11.24a",
-                    "sections.library": "2026.11.13d",
-                    "sections.manual": "2026.11.12a",
-                    "sections.sequencing": "2026.11.24b",
-                    "sections.structure": "2026.11.24a"}
+                    "sections.library": "2026.12.01a",
+                    "sections.manual": "2026.12.01a",
+                    "sections.sequencing": "2026.12.01a",
+                    "sections.structure": "2026.12.01a"}
 
 
 def _imported(name: str):
@@ -227,13 +227,14 @@ for _pending in [key for key in st.session_state if key.startswith("pending_")]:
 for _input_key in ("seq_text", "gene_dna"):
     st.session_state.setdefault(_input_key, "")
     st.session_state[_input_key] = st.session_state[_input_key]
-# The same for any widget keyed with the `keep_` prefix, so that a screen can
-# make a setting survive a visit elsewhere by naming its key, without a line
-# here for each one: the prefix is derived from the keys present, as the
-# `pending_` mechanism above is. The two inputs just above predate it and keep
-# their names, which session files and other screens already use.
-for _kept in [key for key in st.session_state if key.startswith("keep_")]:
-    st.session_state[_kept] = st.session_state[_kept]
+# The same for every setting a screen keyed through `shell.kept`, so that a
+# threshold or a choice survives a visit elsewhere. The keys are collected as
+# the screens draw them, not listed here. This replaces the `keep_` prefix,
+# which did the same for the five widgets that used it and for none of the
+# others; those five keep their names. The two inputs just above are read by
+# other screens before their own screen has ever been drawn, which is why they
+# are named here rather than kept.
+shell.hold_kept()
 
 # A key that is not a screen can only come from a session older than a rename.
 # It lands on the home page, which is reachable, rather than on a KeyError.

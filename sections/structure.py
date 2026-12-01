@@ -28,9 +28,9 @@ from compute import (annotation_for, classify_cached, pae_table_for,
                      st_interface_summary, st_liabilities, st_load, st_patches,
                      st_resnum_map, st_weighted_liabilities, st_viewer_html)
 from shell import (FIT, STRUCTURE_VIEWS, Settings, current_sequences,
-                   data_download, embed_html, footer, go_to)
+                   data_download, embed_html, footer, go_to, kept)
 
-__version__ = "2026.11.24a"
+__version__ = "2026.12.01a"
 
 
 # The labels of the view selector, from `shell.STRUCTURE_VIEWS`, which is also
@@ -153,7 +153,7 @@ behalf would mean this server making requests that look like they came from you.
         with pick_model[0]:
             chosen = st.selectbox(
                 f"Model from this {bundle.source} job", labels,
-                key="struct_af3_model",
+                key=kept("struct_af3_model"),
                 format_func=lambda label: next(
                     f"{s.label}, ranking score {s.ranking_score:.2f}"
                     if s.ranking_score is not None else s.label
@@ -216,16 +216,17 @@ behalf would mean this server making requests that look like they came from you.
     pick = st.columns([1, 2, 2])
     chain_ids = list(chains["chain"])
     with pick[0]:
-        chain = st.selectbox("Chain of interest", chain_ids, index=0,
-                             key="struct_chain",
+        # Kept for this structure, back to its first chain for the next one.
+        chain = st.selectbox("Chain of interest", chain_ids,
+                             key=kept("struct_chain", follows=fname),
                              help="The VHH, usually. Everything per-residue "
                                   "below describes this chain.")
     partners_available = [c for c in chain_ids if c != chain]
     with pick[1]:
         partners = st.multiselect(
             "Binding partner(s)", partners_available,
-            default=partners_available[:1] if partners_available else [],
-            key="struct_partners",
+            key=kept("struct_partners", partners_available[:1],
+                     follows=(fname, chain)),
             help="Chains to treat as the antigen when computing the interface.")
     chain_seq = chains.loc[chains["chain"] == chain, "sequence"].iloc[0]
 
@@ -234,7 +235,8 @@ behalf would mean this server making requests that look like they came from you.
     with pick[2]:
         link_options = ["(the structure's own sequence)"] + list(loaded)
         link_choice = st.selectbox(
-            "Annotate against", link_options, index=0, key="struct_link",
+            "Annotate against", link_options,
+            key=kept("struct_link", among=link_options),
             help="A model is routinely missing termini and loops. Picking one of "
                  "the sequences loaded in the analysis section maps the model "
                  "onto the full-length construct, so positions match.")
@@ -278,11 +280,10 @@ behalf would mean this server making requests that look like they came from you.
     # raises on a Session State value that is not among the options. That
     # happens when the interface view is selected and the next file has no
     # partner, and it would happen to a guide pointing at a view that is
-    # conditional. Dropping the stale value falls back to the first view.
-    if st.session_state.get("struct_view") not in views:
-        st.session_state.pop("struct_view", None)
+    # conditional. `among` drops the stale value, which falls back to the
+    # first view.
     view = st.radio("View", views, horizontal=True, label_visibility="collapsed",
-                    key="struct_view")
+                    key=kept("struct_view", among=views))
     st.divider()
 
     # ------------------------------------------------------------------ #
@@ -303,8 +304,10 @@ behalf would mean this server making requests that look like they came from you.
         st.caption(f"Guess: **{guess_label}**, {kind_reason}")
         kind = st.radio("Read the column as",
                         ["pLDDT", "B-factor"],
-                        index=0 if kind_guess == "pLDDT" else 1,
-                        horizontal=True, key="struct_kind")
+                        horizontal=True,
+                        key=kept("struct_kind",
+                                 "pLDDT" if kind_guess == "pLDDT" else "B-factor",
+                                 follows=fname))
         conf = st_confidence(raw, fname, chain)
         if conf["value"].notna().any():
             st.pyplot(stx.plot_confidence(conf, kind,
@@ -542,7 +545,7 @@ behalf would mean this server making requests that look like they came from you.
                 conf_kind = st.session_state.get("struct_kind", kind_guess)
                 weight = st.checkbox(
                     "Weight each score by exposure and model confidence",
-                    value=False, key="struct_weight_liab",
+                    key=kept("struct_weight_liab"),
                     help="score x relative accessibility x pLDDT/100. The "
                          "sequence-only score gives a buried motif and an "
                          "exposed one the same points; this is the correction "
@@ -602,20 +605,21 @@ behalf would mean this server making requests that look like they came from you.
         ctrl = st.columns(3)
         with ctrl[0]:
             min_rel = st.slider("Minimum relative accessibility", 0.05, 0.60,
-                                stx.PATCH_MIN_REL, 0.05, key="struct_patch_rel",
+                                step=0.05,
+                                key=kept("struct_patch_rel", stx.PATCH_MIN_REL),
                                 help="How exposed a residue must be to count. "
                                      "Lower than you might expect on purpose: a "
                                      "residue inside a patch is half-covered by "
                                      "its own neighbours.")
         with ctrl[1]:
             contact = st.slider("Contact distance (Å)", 3.5, 8.0,
-                                stx.PATCH_CONTACT, 0.5, key="struct_patch_d",
+                                step=0.5, key=kept("struct_patch_d", stx.PATCH_CONTACT),
                                 help="Between closest side-chain heavy atoms, "
                                      "not between centroids, Trp and Arg carry "
                                      "their bulk far from the backbone.")
         with ctrl[2]:
             min_size = st.slider("Minimum patch size", 2, 8,
-                                 stx.PATCH_MIN_SIZE, 1, key="struct_patch_n")
+                                 step=1, key=kept("struct_patch_n", stx.PATCH_MIN_SIZE))
         patches = st_patches(raw, fname, chain, min_rel, contact, min_size)
         if not len(patches):
             st.success(
@@ -753,8 +757,8 @@ behalf would mean this server making requests that look like they came from you.
         with opts[0]:
             colour_by = st.selectbox(
                 "Colour by",
-                ["chain", "spectrum", "confidence", "exposure"], index=0,
-                key="struct_colour",
+                ["chain", "spectrum", "confidence", "exposure"],
+                key=kept("struct_colour"),
                 format_func=lambda v: {
                     "chain": "chain", "spectrum": "N → C rainbow",
                     "confidence": "pLDDT / B-factor",
@@ -763,9 +767,9 @@ behalf would mean this server making requests that look like they came from you.
             highlight_what = st.selectbox(
                 "Highlight as sticks",
                 ["nothing", "disulfides", "free thiols", "largest patch",
-                 "exposed liabilities"], index=0, key="struct_highlight")
+                 "exposed liabilities"], key=kept("struct_highlight"))
         with opts[2]:
-            surface = st.checkbox("Surface", value=False, key="struct_surface")
+            surface = st.checkbox("Surface", key=kept("struct_surface"))
 
         highlight: list[int] = []
         try:
@@ -914,10 +918,12 @@ def _sequences_panel(raw: bytes, fname: str) -> None:
         send = st.columns([2, 2, 1])
         with send[0]:
             picked = st.multiselect("Chains to send to the analysis",
-                                    list(modelled), key="struct_send_chains")
+                                    list(modelled),
+                                    key=kept("struct_send_chains",
+                                             among=list(modelled)))
         with send[1]:
             which = st.radio("Which sequence", ["Modelled", "Declared"],
-                             horizontal=True, key="struct_send_which",
+                             horizontal=True, key=kept("struct_send_which"),
                              disabled=not declared,
                              help="The declared sequence carries any tag the "
                                   "construct had; the analysis will read it "
