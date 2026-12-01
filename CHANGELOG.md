@@ -25,8 +25,10 @@ ran, from its Zenodo record.
   the Sanger screen. The clonal families tab now adds a table with one row
   per read, its name, the protein that stands for it, that protein's family
   and CDR3, and the reads of that protein, and above it a figure drawn from
-  that table: one bar per family, as long as its reads, cut into one segment
-  per distinct protein. It follows the threshold slider like the rest of the
+  that table: one row per distinct protein, named, with a bar as long as its
+  reads, the proteins of a family grouped on a band that gives the family's
+  total. A first version stacked a family's proteins into one bar, and a
+  protein read once got a segment too narrow for its name. It follows the threshold slider like the rest of the
   tab, and downloads as `reads_by_family_<n>pct.csv`. Reads that gave no VHH
   never reach the analysis and are not in it; the tab says so.
 

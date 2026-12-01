@@ -170,18 +170,56 @@ def test_the_table_from_the_real_clustering():
 # The figure follows the table
 # --------------------------------------------------------------------------- #
 
-def test_the_figure_draws_one_segment_per_protein_as_long_as_its_reads():
+def test_the_figure_draws_one_bar_per_protein_as_long_as_its_reads():
     import matplotlib.pyplot as plt
     names = {"Nb1": ["Nb1", "Nb3", "Nb4"], "Nb2": ["Nb2"], "Nb5": ["Nb5"]}
     assignment = _assignment(["Nb1", "Nb2", "Nb5"], ["F01", "F01", "F02"],
                              ["X", "Y", "Z"])
     table = sg.family_reads(names, assignment)
     fig = sg.plot_family_reads(table)
-    widths = sorted(round(p.get_width()) for p in fig.axes[0].patches)
-    assert widths == sorted(table.groupby("protein").size().tolist())
+    ax = fig.axes[0]
+    bars = ax.containers[0]
+    widths = [round(p.get_width()) for p in bars]
+    expected = table.groupby("protein", sort=False).size()
+    assert widths == expected.tolist()
     assert sum(widths) == len(table)
+    # every protein is named on the axis, a protein read once included
+    assert [t.get_text() for t in ax.get_yticklabels()] == list(expected.index)
+    plt.close(fig)
+
+
+def test_every_family_is_named_beside_its_rows():
+    import matplotlib.pyplot as plt
+    names = {"Nb1": ["Nb1", "Nb3"], "Nb2": ["Nb2"], "Nb5": ["Nb5"]}
+    assignment = _assignment(["Nb1", "Nb2"], ["F01", "F02"], ["X", "Y"])
+    fig = sg.plot_family_reads(sg.family_reads(names, assignment))
+    said = [t.get_text() for t in fig.axes[0].texts]
+    assert "F01\n2 reads" in said and "F02\n1 read" in said
+    assert "not grouped\n1 read" in said
     plt.close(fig)
 
 
 def test_no_reads_no_figure():
     assert sg.plot_family_reads(pd.DataFrame()) is None
+
+
+def test_the_family_bands_tile_the_plot_so_white_and_shaded_match():
+    """A shaded band covered its rows only, so a white family also took the
+    gaps on either side and looked about twice as tall as a shaded one."""
+    import matplotlib.pyplot as plt
+    names = {f"Nb{i}": [f"Nb{i}"] for i in range(1, 5)}
+    assignment = _assignment(list(names), ["F01", "F02", "F03", "F04"],
+                             list("WXYZ"))
+    fig = sg.plot_family_reads(sg.family_reads(names, assignment))
+    ax = fig.axes[0]
+    bands = sorted((min(p.get_y(), p.get_y() + p.get_height()),
+                    abs(p.get_height())) for p in ax.patches
+                   if p not in ax.containers[0])
+    assert len(bands) == 2                     # F01 and F03 shaded
+    height = bands[0][1]
+    assert bands[1][1] == pytest.approx(height)
+    # the white band between them is the same height, and there is no gap
+    assert bands[1][0] - (bands[0][0] + height) == pytest.approx(height)
+    low, high = sorted(ax.get_ylim())
+    assert high - low == pytest.approx(4 * height)
+    plt.close(fig)

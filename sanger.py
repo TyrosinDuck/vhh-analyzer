@@ -45,7 +45,7 @@ __all__ = [
 
 # Bumped whenever the public API changes, so app.py can tell the user that a
 # module is out of date instead of crashing on a missing attribute.
-__version__ = "2026.12.01a"
+__version__ = "2026.12.01c"
 
 # --------------------------------------------------------------------------- #
 # Vector definitions
@@ -829,66 +829,78 @@ def family_reads(names: dict[str, list[str]], assignment: pd.DataFrame,
 
 
 def plot_family_reads(table: pd.DataFrame):
-    """The reads of the run, one bar per clonal family, cut by protein.
+    """The reads of the run, one row per distinct protein, grouped by family.
 
-    Drawn from `family_reads` and nothing else. A bar's length is the number
-    of reads that gave a protein of that family; each segment is one distinct
-    protein, labelled with the sequence that stands for it and its number of
-    reads when the label fits inside. Families are told apart by their row,
-    not by a colour, so one hue serves throughout and two adjacent segments
-    alternate between two of its shades. Reads whose protein had no CDR3 to
+    Drawn from `family_reads` and nothing else. Each row is a protein, named
+    on the axis by the sequence that stands for it, with a bar as long as its
+    number of reads; the rows of one family sit together on a shaded band,
+    named on the left with the family's reads in total. A protein read once
+    is named as legibly as one read nine times: an earlier version stacked
+    the proteins of a family into one bar, where a segment one read wide had
+    no room for its name. Families are told apart by their band, not by a
+    colour, so one hue serves throughout. Reads whose protein had no CDR3 to
     group on are drawn last, as *not grouped*.
     """
     if table is None or not len(table):
         return None
-    shades = ("#4c72b0", "#9db3d8")
     grouped = table.assign(family=table["family"].replace("", "not grouped"))
     families = list(dict.fromkeys(grouped["family"]))
-    height = max(1.8, 0.42 * len(families) + 1.0)
-    fig, ax = plt.subplots(figsize=(8.2, height))
-    total_max = 0
-    labels = []
-    for y, fam in enumerate(families):
+    gap = 0.6                                    # between two families
+    rows, bands, y = [], [], 0.0
+    for fam in families:
         sub = grouped[grouped["family"] == fam]
         proteins = list(dict.fromkeys(sub["protein"]))
-        left = 0
-        for k, protein in enumerate(proteins):
-            n = int((sub["protein"] == protein).sum())
-            ax.barh(y, n, left=left, height=0.62, color=shades[k % 2],
-                    edgecolor="white", linewidth=1.5)
-            text = ax.text(left + n / 2, y, f"{protein} ×{n}", ha="center",
-                           va="center", fontsize=7,
-                           color="white" if k % 2 == 0 else "#1a1a1a")
-            labels.append((text, left, left + n))
-            left += n
-        ax.text(left + 0.15, y, str(left), va="center", fontsize=8,
+        top = y
+        for protein in proteins:
+            rows.append((y, protein, int((sub["protein"] == protein).sum())))
+            y += 1
+        bands.append((fam, top, y - 1, len(sub)))
+        y += gap
+    height = max(1.8, 0.27 * y + 1.0)
+    fig, ax = plt.subplots(figsize=(8.2, height))
+    most = max(n for _, _, n in rows)
+    for k, (fam, top, bottom, n_reads) in enumerate(bands):
+        # Each band takes half the gap on either side, so the bands tile
+        # the plot: a white family is then exactly as tall as a shaded one
+        # with as many rows. Shading the rows alone left the gaps white, and
+        # a white family looked about twice the height of a shaded one.
+        if k % 2 == 0:
+            ax.axhspan(top - 0.5 - gap / 2, bottom + 0.5 + gap / 2,
+                       color="#f1f3f7", lw=0, zorder=0)
+    ax.barh([r[0] for r in rows], [r[2] for r in rows], height=0.66,
+            color="#4c72b0", zorder=2)
+    for yy, _, n in rows:
+        ax.text(n + most * 0.012, yy, str(n), va="center", fontsize=8,
                 color="#333333")
-        total_max = max(total_max, left)
-        noun = "protein" if len(proteins) == 1 else "proteins"
-        labels_y = f"{fam} ({len(proteins)} {noun})"
-        ax.text(-0.01, y, labels_y, transform=ax.get_yaxis_transform(),
-                ha="right", va="center", fontsize=8)
-    ax.set_yticks([])
-    ax.set_ylim(len(families) - 0.5, -0.5)
-    ax.set_xlim(0, total_max * 1.08 + 0.5)
+    ax.set_yticks([r[0] for r in rows])
+    ax.set_yticklabels([r[1] for r in rows], fontsize=8)
+    ax.tick_params(axis="y", length=0)
+    ax.set_ylim(y - 0.5 - gap / 2, -0.5 - gap / 2)
+    ax.set_xlim(0, most * 1.1 + 0.3)
     ax.set_xlabel("Sanger reads")
     ax.xaxis.get_major_locator().set_params(integer=True)
-    ax.grid(axis="x", color="0.9", lw=0.6)
+    ax.grid(axis="x", color="0.88", lw=0.6, zorder=1)
     ax.set_axisbelow(True)
     for side in ("top", "right", "left"):
         ax.spines[side].set_visible(False)
     ax.set_title(f"{len(table)} reads, {table['protein'].nunique()} distinct "
-                 f"proteins, by clonal family", fontsize=10, loc="left")
-    fig.tight_layout()
-    # A label wider than its segment is removed rather than left to spill
-    # over its neighbour: the table under the figure names every segment.
+                 f"proteins, {len(families)} families", fontsize=10,
+                 loc="left")
+    # The family names go left of the widest protein name, measured once
+    # drawn, so a long clone name pushes them out instead of running into
+    # them; the saved figure is cropped to whatever that takes.
     renderer = fig.canvas.get_renderer()
-    to_data = ax.transData.inverted()
-    for text, x0, x1 in labels:
-        box = text.get_window_extent(renderer=renderer)
-        (a, _), (b, _) = to_data.transform([(box.x0, 0), (box.x1, 0)])
-        if a < x0 + 0.05 or b > x1 - 0.05:
-            text.remove()
+    widest = max(t.get_window_extent(renderer=renderer).width
+                 for t in ax.get_yticklabels())
+    offset = widest * 72 / fig.dpi + 14
+    for fam, top, bottom, n_reads in bands:
+        noun = "read" if n_reads == 1 else "reads"
+        ax.annotate(f"{fam}\n{n_reads} {noun}", xy=(0, (top + bottom) / 2),
+                    xycoords=("axes fraction", "data"),
+                    xytext=(-offset, 0), textcoords="offset points",
+                    ha="right", va="center", fontsize=8, linespacing=1.3,
+                    annotation_clip=False)
+    fig.tight_layout()
     return fig
 
 

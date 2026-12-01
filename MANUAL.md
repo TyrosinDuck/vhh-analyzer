@@ -1877,14 +1877,15 @@ most reads first, and the reads of a protein in run order. It moves with the
 threshold, like the rest of the tab. If you ticked a duplicate back on before
 sending, the read is still listed once, under its original.
 
-Above it, a figure drawn from that table and nothing else: one horizontal bar
-per family, as long as its number of reads, cut into one segment per distinct
-protein, each labelled with the protein's name and its reads when the label
-fits. Families are told apart by their row, so one colour serves, in two
-alternating shades for neighbouring segments; a segment too narrow for its
-label loses the label rather than spilling over its neighbour, and the table
-names it. A bar with one long segment is one protein picked again and again;
-a bar of many short segments is a lineage seen as many siblings. The table is
+Above it, a figure drawn from that table and nothing else: one row per
+distinct protein, named on the axis, with a horizontal bar as long as its
+number of reads and the number at its end. The proteins of one family sit
+together on a band, alternately shaded, with the family and its reads in
+total written to the left. A family of one long bar is one protein picked
+again and again; a family of many short bars is a lineage seen as many
+siblings. Every protein is named, the one read once as legibly as the one
+read nine times: a first version stacked the proteins of a family into one
+bar, where a segment one read wide had no room for its name. The table is
 downloaded as `reads_by_family_<threshold>pct.csv`.
 
 What it does not hold: reads that gave no VHH in the Sanger screen

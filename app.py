@@ -127,7 +127,7 @@ st.set_page_config(page_title=APP_NAME, page_icon=APP_ICON, layout="wide")
 # The analysis modules live in separate files that are updated together with this
 # one. Copying only app.py across used to fail deep inside a call with an opaque
 # AttributeError; this turns that into a message naming the stale file.
-REQUIRED_MODULES = {"vhh_core": "2026.11.24a", "sanger": "2026.12.01a",
+REQUIRED_MODULES = {"vhh_core": "2026.11.24a", "sanger": "2026.12.01c",
                     "session": "2026.11.24a",
                     "provenance": "2026.11.23a",
                     "sections.provenance": "2026.12.01a",

@@ -2136,12 +2136,12 @@ def _compare(r: Run) -> None:
                 if img_reads:
                     st.image(img_reads, **FIT)
                     st.caption(
-                        "One bar per family, its length the number of reads; "
-                        "each segment is one distinct protein, named by the "
-                        "read that stands for it in the analysis. A label too "
-                        "wide for its segment is left out, the table names "
-                        "them all. Counts are reads, not clones: a clone read "
-                        "from both ends is two reads.")
+                        "One row per distinct protein, named by the read that "
+                        "stands for it in the analysis, with a bar as long as "
+                        "its number of reads; the proteins of one family share "
+                        "a band, named on the left with its reads in total. "
+                        "Counts are reads, not clones: a clone read from both "
+                        "ends is two reads.")
                 st.dataframe(reads_table, hide_index=True, **FIT,
                              column_config={"reads_of_protein":
                                             st.column_config.NumberColumn(
