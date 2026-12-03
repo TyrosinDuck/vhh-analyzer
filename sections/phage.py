@@ -17,9 +17,9 @@ import pandas as pd
 import streamlit as st
 
 import bench as bn
-from shell import AUTHOR, DOI, FIT, SECTIONS, VERSION, Settings, kept
+from shell import AUTHOR, DOI, FIT, SECTIONS, VERSION, Settings, kept, view_bar
 
-__version__ = "2026.12.01a"
+__version__ = "2026.12.03a"
 
 V_TITRE = "🧪 Titre"
 V_ENRICHMENT = "📈 Enrichment"
@@ -58,8 +58,7 @@ def render(settings: Settings) -> None:
         "back out of a round. Nothing here needs a sequence: the purified "
         "protein at the end of a campaign is the business of Batch & QC.")
 
-    view = st.radio("View", VIEWS, horizontal=True,
-                    label_visibility="collapsed", key=kept("phage_view"))
+    view = view_bar("View", VIEWS, kept("phage_view"))
     st.divider()
     if view == V_ENRICHMENT:
         _enrichment()

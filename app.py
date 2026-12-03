@@ -130,38 +130,38 @@ st.set_page_config(page_title=APP_NAME, page_icon=APP_ICON, layout="wide")
 REQUIRED_MODULES = {"vhh_core": "2026.11.24a", "sanger": "2026.12.01c",
                     "session": "2026.11.24a",
                     "provenance": "2026.11.23a",
-                    "sections.provenance": "2026.12.01a",
+                    "sections.provenance": "2026.12.03a",
                     "cloning": "2026.11.23a", "generator": "2026.11.17a",
                     "constructs": "2026.11.23a",
                     "repertoire": "2026.11.16a",
                     "triage": "2026.11.16a", "ranking": "2026.11.17a", "codons": "2026.11.17a",
                     "library": "2026.11.13b", "structure": "2026.11.16a",
-                    "shell": "2026.12.01a", "compute": "2026.12.01a",
+                    "shell": "2026.12.03a", "compute": "2026.12.01a",
                     "af3": "2026.11.17a",
                     "demo": "2026.11.16a",
                     "reference": "2026.11.12a",
-                    "sections.analysis": "2026.12.01b",
+                    "sections.analysis": "2026.12.03a",
                     "specificity": "2026.11.23a",
                     "tnp": "2026.11.19a",
                     "sabdab": "2026.11.12a",
                     "elsewhere": "2026.11.12b",
-                    "sections.bench": "2026.12.01a",
-                    "sections.phage": "2026.12.01a",
+                    "sections.bench": "2026.12.03a",
+                    "sections.phage": "2026.12.03a",
                     "plates": "2026.11.23a",
-                    "sections.plates": "2026.12.01a",
-                    "sections.buffers": "2026.12.01a",
+                    "sections.plates": "2026.12.03a",
+                    "sections.buffers": "2026.12.03a",
                     "buffers": "2026.11.12b",
-                    "sections.reference": "2026.12.01a",
+                    "sections.reference": "2026.12.03a",
                     "bench": "2026.11.23a",
                     "sections.cloning": "2026.12.01a",
                     "sections.genes": "2026.12.01a",
                     "guides": "2026.11.24c",
                     "sections.guides": "2026.12.01a",
-                    "sections.home": "2026.11.24a",
+                    "sections.home": "2026.12.03a",
                     "sections.library": "2026.12.01a",
-                    "sections.manual": "2026.12.01a",
+                    "sections.manual": "2026.12.03a",
                     "sections.sequencing": "2026.12.01b",
-                    "sections.structure": "2026.12.01a"}
+                    "sections.structure": "2026.12.03a"}
 
 
 def _imported(name: str):
@@ -241,6 +241,12 @@ shell.hold_kept()
 section = st.session_state["section"]
 if section not in SCREENS:
     section = HOME
+
+# One stylesheet for the navigation inside a screen, in the screen's colour:
+# see `shell.navigation_css`. Through `st.html`, which sends a block holding
+# only a <style> to the page head rather than drawing an empty element, so it
+# takes no room above the screen's title.
+st.html(shell.navigation_css(shell.screen_accent(section)))
 
 
 # --------------------------------------------------------------------------- #

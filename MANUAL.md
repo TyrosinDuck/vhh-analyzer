@@ -62,6 +62,12 @@ same group titles, plus a **Home** button at the top and, below the divider,
 the **Manual** you are reading, the **Guides** (§2.2), a **Reference** screen
 and a **Provenance** register, available from every screen.
 
+The **Manual** screen opens on the whole manual in one page, which your
+browser's find (Ctrl/Cmd+F) can search from end to end. The **Show** selector
+at its top narrows it to one section, with buttons to the previous and next
+one; *Everything, in one page* at the top of the same selector brings the
+whole manual back. **Download (Markdown)** saves it as a file.
+
 | Group | Section | Use it for |
 |---|---|---|
 | **Protein**, the amino-acid sequence and its fold | 🔬 **Sequence analysis** | characterizing VHH sequences you already have |
@@ -85,6 +91,25 @@ sections fit together**. The colour is never the only cue: the group name is
 always written next to it. The text on the buttons is white, and the green and
 the orange are dark enough for it to meet the WCAG 2.1 AA minimum of 4.5:1 for
 normal text.
+
+**Inside a screen, navigation has up to three levels, and each looks
+different.** Taking the Repertoire family of the analysis screen as an example:
+
+| Level | What it picks | How it looks |
+|---|---|---|
+| 1. The view bar | what the screen shows: the six analysis families, or the views of Batch & QC, Structure, Buffers & media, Plates & dilutions, Phage & panning, Reference and Provenance | a row of pills, the chosen one filled with the screen's group colour and written in white |
+| 2. Tabs | a part of that view, *Repertoire* or *Closest structure* | larger bold labels on a tinted band, the chosen tab underlined in the group colour |
+| 3. Tabs inside a tab | a part of that tab, *Unusual framework residues* or *Your set vs the natural repertoire* | small outlined chips, the chosen one tinted |
+
+The colour is that of the screen's group, so the navigation of a Bench screen
+is orange and that of a Protein screen blue; the manual, the guides, the
+reference and the provenance screens, which belong to no group, use the app's
+blue. A plain row of radio buttons, as in *From the analysis section / Paste
+one here* on Batch & QC, is not navigation: it is an option of the
+calculation below it, and keeps the ordinary radio look. Tab labels keep the
+text colour of the theme rather than the group colour, because the green and
+the orange as text on the dark theme's background fall below 4.5:1; the
+underline and the tint mark the chosen tab instead.
 
 A new screen opens at its top, whichever button took you there. Staying on
 the same screen, by moving a control or pressing a button that does not

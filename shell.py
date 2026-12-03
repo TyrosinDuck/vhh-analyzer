@@ -34,7 +34,7 @@ import structure as stx
 import triage as tg
 import vhh_core as vc
 
-__version__ = "2026.12.01a"
+__version__ = "2026.12.03a"
 
 EXAMPLE = """>caplacizumab
 EVQLVESGGGLVQPGGSLRLSCAASGRTFSYNPMGWFRQAPGKGRELVAAISRTGGSTYYPDSVEG
@@ -72,7 +72,7 @@ RELEASE = "1.1.0"
 # re-imported on every reboot, so a computed date would change without the
 # code changing, and the one question this line has to answer, which build am
 # I looking at, would get a different answer each morning.
-BUILD = "20261201"
+BUILD = "20261203"
 
 # Names that can appear inside data/ without being part of the app: caches an
 # interpreter writes, and the file macOS leaves in every folder it has looked
@@ -798,6 +798,11 @@ GROUPS = {
     "Bench": ("#bb5b25", "The tube, and the readings taken on it"),
 }
 
+# White on every group colour, by choice: black was tried on the green and the
+# orange and rejected for its look. GROUPS is darkened to keep this readable.
+# Used by the Open buttons of the home page and by the view bars.
+BUTTON_TEXT = "#ffffff"
+
 # Ordered by group, then by the order of use within a group, because the home
 # page and the sidebar both list them in this order.
 SECTIONS = {
@@ -1103,3 +1108,128 @@ def group_header_html(name: str, size: str) -> str:
             f'<div style="font-size:{size};font-weight:700;line-height:1.2">'
             f'{name}</div>'
             f'<div style="font-size:0.85rem;opacity:0.7">{tagline}</div></div>')
+
+
+# --------------------------------------------------------------------------- #
+# Navigation inside a screen
+# --------------------------------------------------------------------------- #
+#
+# A screen can have up to three levels of navigation, and before this they
+# looked alike: the analysis screen chose a family with a row of plain radio
+# buttons, then a tab, and the Repertoire tab held a second row of tabs drawn
+# exactly like the first, in body-sized text, so that "Unusual framework
+# residues" read as a sibling of "Repertoire" rather than as a part of it.
+# Each level now has a shape of its own:
+#
+#   1. the view bar, which picks what the screen shows (the analysis families,
+#      the views of Bench, Structure and the others): filled pills, the chosen
+#      one in the screen's colour with white text;
+#   2. tabs: larger, semibold labels on a tinted band, the chosen tab
+#      underlined in the screen's colour;
+#   3. tabs inside a tab: small outlined chips with no underline.
+#
+# The colour is the screen's group colour from GROUPS, so the navigation of a
+# Bench screen is orange and that of a Protein screen blue, as on the home
+# page; a screen outside the groups (manual, guides, reference, provenance)
+# takes the theme's accent. White text sits only on a full-strength fill,
+# where the contrast test on GROUPS already guarantees 4.5:1. Tab labels keep
+# the theme's text colour: the group colours as text on the dark theme's
+# background fall below 4.5:1, so colour marks the chosen tab only through
+# the underline and the tint, and the bold label carries it as well.
+#
+# The selectors are Streamlit's data-testid and ARIA attributes, and the
+# ``st-key-`` class it gives keyed containers, not its generated class names,
+# which change between releases. Checked by eye at Streamlit 1.66.1 in a
+# headless browser, light and dark; if a later release changes this markup the
+# rules stop matching and the navigation falls back to Streamlit's own look,
+# it does not break.
+
+# The container key prefix that marks a radio as a view bar. Every view bar
+# goes through `view_bar`, so this prefix is the only place the CSS and the
+# widgets meet, and no list of view-bar keys is kept anywhere.
+VIEW_BAR_PREFIX = "viewbar_"
+
+
+def screen_accent(screen: str) -> str:
+    """The colour of `screen`'s navigation: its group's, or the theme accent.
+
+    Derived from the screen's entry in SECTIONS, so a section moved to another
+    group changes colour with it. The theme accent is read from Streamlit's
+    own configuration (`.streamlit/config.toml`, where the light and dark
+    themes share it, a test checks) rather than written here a second time.
+    """
+    entry = SECTIONS.get(screen)
+    if entry is not None:
+        return GROUPS[entry[3]][0]
+    return st.get_option("theme.light.primaryColor") or GROUPS["Protein"][0]
+
+
+def navigation_css(colour: str) -> str:
+    """The <style> block that gives each navigation level its own look."""
+    red, green, blue = (int(colour.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+
+    def tint(alpha: float) -> str:
+        return f"rgba({red},{green},{blue},{alpha})"
+
+    bar = f'[class*="st-key-{VIEW_BAR_PREFIX}"]'
+    option = f'{bar} label[data-testid="stRadioOption"]'
+    tab = '.stTabs [data-testid="stTab"]'
+    inner = '.stTabs .stTabs [data-testid="stTab"]'
+    rules = [
+        # 1. View bar: pills, the chosen one filled.
+        f'{bar} [role="radiogroup"]{{gap:0.45rem;flex-wrap:wrap}}',
+        f'{option}{{margin:0;padding:0.35rem 0.95rem;border-radius:999px;'
+        f'border:1px solid {tint(0.45)};background:{tint(0.06)};'
+        f'cursor:pointer;transition:background 0.15s}}',
+        # The radio circle: the sibling of the label text, hidden; the pill
+        # itself shows the choice.
+        f'{option} > div > div:not([data-testid="stMarkdownContainer"])'
+        f'{{display:none}}',
+        f'{option} p{{font-size:0.98rem;font-weight:600}}',
+        f'{option}:hover{{background:{tint(0.16)}}}',
+        f'{option}[data-selected="true"]{{background:{colour};'
+        f'border-color:{colour}}}',
+        f'{option}[data-selected="true"] p{{color:{BUTTON_TEXT}}}',
+        # 2. Tabs: a tinted band, larger semibold labels, a thick underline.
+        f'.stTabs [role="tablist"]{{gap:0.2rem;background:{tint(0.05)};'
+        f'border-radius:0.5rem 0.5rem 0 0;'
+        f'border-bottom:2px solid {tint(0.30)}}}',
+        f'{tab}{{padding:0.55rem 1rem;border-radius:0.5rem 0.5rem 0 0}}',
+        f'{tab} p{{font-size:1.05rem;font-weight:600}}',
+        f'{tab}:hover{{background:{tint(0.08)}}}',
+        f'{tab}[aria-selected="true"]{{background:{tint(0.14)}}}',
+        # Streamlit paints the chosen label in the accent; back to the text
+        # colour, which the tab list carries in both themes (see above).
+        f'{tab}[aria-selected="true"],{tab}[aria-selected="true"] p'
+        f'{{color:inherit}}',
+        # Streamlit's own grey rule under the tab list, drawn as ::after; the
+        # border above replaces it, and a tab inside a tab has none.
+        f'.stTabs [role="tablist"]::after{{display:none}}',
+        f'.stTabs .react-aria-SelectionIndicator{{height:3px;'
+        f'background:{colour}}}',
+        # 3. Tabs inside a tab: small outlined chips, no band, no underline.
+        f'.stTabs .stTabs [role="tablist"]{{gap:0.4rem;background:none;'
+        f'border-bottom:none;padding:0.15rem 0}}',
+        f'{inner}{{padding:0.2rem 0.8rem;border-radius:999px;'
+        f'border:1px solid {tint(0.40)};background:none}}',
+        f'{inner} p{{font-size:0.9rem;font-weight:500}}',
+        f'{inner}:hover{{background:{tint(0.08)}}}',
+        f'{inner}[aria-selected="true"]{{background:{tint(0.16)};'
+        f'border-color:{colour}}}',
+        f'{inner}[aria-selected="true"] p{{font-weight:600}}',
+        f'.stTabs .stTabs .react-aria-SelectionIndicator{{display:none}}',
+    ]
+    return "<style>" + "".join(rules) + "</style>"
+
+
+def view_bar(label: str, options, key: str, **kwargs):
+    """The radio that picks a screen's view, drawn as a bar of pills.
+
+    A horizontal radio with its label hidden, in a container keyed
+    ``VIEW_BAR_PREFIX + key``, which is what `navigation_css` targets. The
+    radio itself keeps `key`, so its state, `kept` and a guide step that sets
+    it are unaffected. `label` is still given: screen readers announce it.
+    """
+    with st.container(key=f"{VIEW_BAR_PREFIX}{key}"):
+        return st.radio(label, options, horizontal=True,
+                        label_visibility="collapsed", key=key, **kwargs)

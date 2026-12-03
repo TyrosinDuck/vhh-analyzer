@@ -15,9 +15,9 @@ import streamlit as st
 
 import buffers as bf
 from compute import load_buffers_cached
-from shell import FIT, SECTIONS, Settings, kept
+from shell import FIT, SECTIONS, Settings, kept, view_bar
 
-__version__ = "2026.12.01a"
+__version__ = "2026.12.03a"
 
 V_RECIPE = "📖 From a recipe"
 V_CUSTOM = "🧪 Compose one"
@@ -47,8 +47,7 @@ def render(settings: Settings) -> None:
     for message in problems:
         st.warning(message, icon="⚠️")
 
-    view = st.radio("View", VIEWS, horizontal=True,
-                    label_visibility="collapsed", key=kept("buf_view"))
+    view = view_bar("View", VIEWS, kept("buf_view"))
     st.divider()
 
     if view == V_CUSTOM:

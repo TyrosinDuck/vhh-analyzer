@@ -11,13 +11,14 @@ import html
 
 import streamlit as st
 
-from shell import (APP_ICON, APP_NAME, AUTHOR_URL, DOI, DOI_URL, FIT, GROUPS,
-                   ISSUES_URL, LICENCE, REPO_URL, SECTIONS, VERSION, Settings,
+from shell import (APP_ICON, APP_NAME, AUTHOR_URL, BUTTON_TEXT, DOI, DOI_URL,
+                   FIT, GROUPS, ISSUES_URL, LICENCE, REPO_URL, SECTIONS, VERSION,
+                   Settings,
                    current_sequences, embed_html, go_to, follow_app_theme,
                    group_header_html, report_url, sections_by_group,
                    usage_mailto, usage_url)
 
-__version__ = "2026.11.24a"
+__version__ = "2026.12.03a"
 
 # Drawn as inline SVG rather than with a diagramming library: it is a few boxes
 # and six arrows, it has to be legible on a light and a dark theme, and a
@@ -232,9 +233,8 @@ def flow_diagram() -> str:
             .replace("<!--LEGEND-->", "\n".join(legend)))
 
 
-# White on every group colour, by choice: black was tried on the green and the
-# orange and rejected for its look. GROUPS is darkened to keep this readable.
-BUTTON_TEXT = "#ffffff"
+# BUTTON_TEXT, the white on every group colour, lives in shell beside GROUPS:
+# the view bars of every screen use it too.
 
 
 def _open_button_css() -> str:

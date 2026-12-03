@@ -1603,3 +1603,27 @@ def test_the_structure_screen_loads_its_example_and_shows_the_sequences(app):
         "modelled one")
     captions = " ".join(element.value for element in app.caption)
     assert "Desmyter" in captions, "the bundled entry is used without citing it"
+
+
+def test_the_manual_opens_on_the_whole_page_and_narrows_to_a_section():
+    """A fresh session lands on everything in one page; picking a section
+    shows that one alone, and picking the whole page again brings it back."""
+    from sections import manual as manual_screen
+
+    at = AppTest.from_file(APP, default_timeout=600)
+    at.session_state["section"] = "manual"
+    at.run()
+    _no_failure(at, "manual, first visit")
+    show = at.selectbox(key="manual_section")
+    assert show.value == manual_screen.WHOLE
+    assert show.options[0] == manual_screen.WHOLE
+    whole_length = sum(len(m.value) for m in at.markdown)
+
+    section = show.options[1]
+    show.set_value(section).run()
+    _no_failure(at, "manual, one section")
+    assert at.selectbox(key="manual_section").value == section
+    assert sum(len(m.value) for m in at.markdown) < whole_length
+
+    at.selectbox(key="manual_section").set_value(manual_screen.WHOLE).run()
+    assert sum(len(m.value) for m in at.markdown) == whole_length

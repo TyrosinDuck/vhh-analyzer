@@ -66,9 +66,9 @@ from shell import (ANALYSIS_FAMILIES, APP_NAME, AUTHOR, BUILD, CACHE_TTL, CODE,
                    DOI, EXAMPLE, FIT, RELEASE, REPO_URL, VERSION, Settings,
                    anarci_requirement, anarci_status, current_sequences,
                    data_download, fig_to_png, footer, go_to, kept,
-                   runtime_versions, tabs_default, usage_prompt)
+                   runtime_versions, tabs_default, usage_prompt, view_bar)
 
-__version__ = "2026.12.01b"
+__version__ = "2026.12.03a"
 
 
 @dataclass
@@ -3207,8 +3207,7 @@ def render(settings: Settings) -> None:
 
     FAMILIES = _FAMILIES
 
-    chosen = st.radio("Section", list(FAMILIES), horizontal=True,
-                      label_visibility="collapsed", key=kept("analysis_family"))
+    chosen = view_bar("Section", list(FAMILIES), kept("analysis_family"))
     family, tab_labels, family_blurb = FAMILIES[chosen]
     st.caption(family_blurb)
     # A guide step asks for one tab of the family it opens (see

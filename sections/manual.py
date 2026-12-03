@@ -2,9 +2,13 @@
 sections.manual - The user manual, rendered from MANUAL.md so there is one
 source of truth.
 
-One section at a time rather than seventeen hundred lines in one scroll.
-Nobody reads a reference manual from the top: you arrive with a question about
-one screen, and what you want is that screen's entry.
+It opens on the whole manual, in one page, and a selector narrows it to one
+section. It used to open on the first section, on the reasoning that nobody
+reads a reference manual from the top; but a single page is also what the
+browser's own find (Ctrl/Cmd+F) searches, and a reader who does not yet know
+which section holds the answer could only find it by opening them one by one.
+The whole page is now the first option of the selector, so it is also what
+the selector falls back to, and the sections are one choice away.
 
 The screen only. Its computations live in `compute.py`; the chrome it uses
 (`FIT`, `footer`, navigation) lives in `shell.py`.
@@ -17,7 +21,7 @@ import streamlit as st
 from compute import manual_sections
 from shell import FIT, Settings, kept, load_manual
 
-__version__ = "2026.12.01a"
+__version__ = "2026.12.03a"
 
 WHOLE = "Everything, in one page"
 
@@ -42,12 +46,13 @@ def render(settings: Settings) -> None:
     titles = [s["title"] for s in sections]
     top = st.columns([3, 1])
     with top[0]:
+        options = [WHOLE] + titles
         chosen = st.selectbox(
-            "Jump to", titles + [WHOLE],
-            key=kept("manual_section", among=titles + [WHOLE]),
+            "Show", options, key=kept("manual_section", among=options),
             help="The manual is long on purpose: it documents what every number "
-                 "means and how far to trust it. This shows one section at a "
-                 "time.")
+                 "means and how far to trust it. It opens in one page, which "
+                 "your browser's find (Ctrl/Cmd+F) searches; pick a section "
+                 "to read that one alone.")
     with top[1]:
         st.write("")
         st.download_button("Download (Markdown)", manual,

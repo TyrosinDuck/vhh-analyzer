@@ -18,9 +18,9 @@ import streamlit as st
 import elsewhere as ew
 import reference as rf
 from shell import (FIT, Settings, data_download, embed_html, follow_app_theme,
-                   go_to, kept)
+                   go_to, kept, view_bar)
 
-__version__ = "2026.12.01a"
+__version__ = "2026.12.03a"
 
 VIEWS = ["🧬 Genetic code", "🔤 Amino acids", "🧰 Elsewhere"]
 
@@ -48,8 +48,7 @@ def render(settings: Settings) -> None:
         "exception and says so: it is a list of what this app does **not** "
         "compute, and who does.")
 
-    view = st.radio("View", VIEWS, horizontal=True, key=kept("ref_view"),
-                    label_visibility="collapsed")
+    view = view_bar("View", VIEWS, kept("ref_view"))
     st.divider()
 
     if view == VIEWS[0]:

@@ -28,9 +28,9 @@ from compute import (annotation_for, classify_cached, pae_table_for,
                      st_interface_summary, st_liabilities, st_load, st_patches,
                      st_resnum_map, st_weighted_liabilities, st_viewer_html)
 from shell import (FIT, STRUCTURE_VIEWS, Settings, current_sequences,
-                   data_download, embed_html, footer, go_to, kept)
+                   data_download, embed_html, footer, go_to, kept, view_bar)
 
-__version__ = "2026.12.01a"
+__version__ = "2026.12.03a"
 
 
 # The labels of the view selector, from `shell.STRUCTURE_VIEWS`, which is also
@@ -282,8 +282,7 @@ behalf would mean this server making requests that look like they came from you.
     # partner, and it would happen to a guide pointing at a view that is
     # conditional. `among` drops the stale value, which falls back to the
     # first view.
-    view = st.radio("View", views, horizontal=True, label_visibility="collapsed",
-                    key=kept("struct_view", among=views))
+    view = view_bar("View", views, kept("struct_view", among=views))
     st.divider()
 
     # ------------------------------------------------------------------ #

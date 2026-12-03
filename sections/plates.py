@@ -17,9 +17,9 @@ import streamlit as st
 
 import plates as pt
 from shell import (AUTHOR, DOI, FIT, SECTIONS, VERSION, Settings, kept,
-                   usage_prompt)
+                   usage_prompt, view_bar)
 
-__version__ = "2026.12.01a"
+__version__ = "2026.12.03a"
 
 V_SERIES = "💧 Dilution series"
 V_LAYOUT = "🔲 Plate layout"
@@ -48,8 +48,7 @@ def render(settings: Settings) -> None:
         "mean, and a series says what to pipette, not what the curve will "
         "look like.")
 
-    view = st.radio("View", VIEWS, horizontal=True,
-                    label_visibility="collapsed", key=kept("plates_view"))
+    view = view_bar("View", VIEWS, kept("plates_view"))
     st.divider()
     if view == V_LAYOUT:
         _layout()

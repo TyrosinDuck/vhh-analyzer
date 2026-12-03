@@ -16,6 +16,51 @@ ran, from its Zenodo record.
 
 ## [Unreleased]
 
+### Changed
+
+- **The manual opens on the whole manual, in one page.** It opened on its
+  first section, with the whole page as the last choice of the selector,
+  below every section title. That suited a reader who knew which
+  section held the answer and nobody else: the browser's find searched one
+  section at a time. The whole page is now the first choice and the one a
+  session starts on, and the selector, renamed **Show**, narrows it to a
+  section. A section picked earlier in the session is still kept.
+
+- **The three levels of navigation inside a screen no longer look alike.**
+  The analysis screen chose a family with a row of plain radio buttons, then
+  a tab, and the Repertoire tab held a second row of tabs drawn exactly like
+  the first, in body-sized text: *Unusual framework residues* read as a
+  sibling of *Repertoire* rather than as a part of it, and none of the three
+  stood out from the text around them. Each level now has a shape of its
+  own. The view bar, which picks what a screen shows, is a row of pills, the
+  chosen one filled with the screen's group colour and written in white;
+  tabs have larger bold labels on a tinted band, the chosen one underlined
+  in that colour; tabs inside a tab are small outlined chips. The colour is
+  the screen's group colour, so Bench screens are orange and Protein screens
+  blue, and screens outside the groups use the theme accent, read from
+  `.streamlit/config.toml` rather than written a second time. Tab labels
+  keep the theme's text colour: the green and the orange as text on the
+  dark background fall below 4.5:1. Ordinary radio buttons, which set an
+  option rather than navigate, are unchanged. Checked by eye at Streamlit
+  1.66.1 in headless Chrome, light and dark theme, on the analysis, Batch &
+  QC, Phage & panning and Reference screens; the tests check the CSS that
+  is emitted, not what a browser paints.
+
+  In code: `shell.view_bar` draws a view selector, in a container keyed
+  `shell.VIEW_BAR_PREFIX + key`, and replaces the eight identical
+  `st.radio(..., horizontal=True, label_visibility="collapsed")` calls of
+  the analysis, Batch & QC, Structure, Buffers & media, Plates & dilutions,
+  Phage & panning, Reference and Provenance screens; the radio keeps its key,
+  so kept settings, session files and guide steps are unaffected.
+  `shell.navigation_css` builds the stylesheet from a colour and
+  `shell.screen_accent` picks the colour from the screen's group; `app.py`
+  adds the stylesheet once per run with `st.html`, which takes no room on
+  the page. The CSS targets Streamlit's `data-testid` and ARIA attributes
+  and the `st-key-` class, not its generated class names; if a later
+  Streamlit changes that markup the rules stop matching and the navigation
+  falls back to Streamlit's own look. `BUTTON_TEXT` moved from
+  `sections/home.py` to `shell.py`, since the view bars use it too.
+
 ### Added
 
 - **Every Sanger read, by protein and family.** Forty chromatograms that

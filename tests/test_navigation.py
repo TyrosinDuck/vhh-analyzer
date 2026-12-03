@@ -13,6 +13,8 @@ and in the sidebar means it is not drawn at all.
 from __future__ import annotations
 
 import re
+import tomllib
+from pathlib import Path
 
 import pytest
 
@@ -130,9 +132,9 @@ def test_every_open_button_text_is_readable_on_its_group_colour():
     text the Open buttons carry on every group colour."""
     home = pytest.importorskip("sections.home")
     for name, (colour, _tagline) in shell.GROUPS.items():
-        ratio = shell.contrast_ratio(colour, home.BUTTON_TEXT)
+        ratio = shell.contrast_ratio(colour, shell.BUTTON_TEXT)
         assert ratio >= 4.5, \
-            f"{name}: {home.BUTTON_TEXT} on {colour} is only {ratio:.2f}"
+            f"{name}: {shell.BUTTON_TEXT} on {colour} is only {ratio:.2f}"
 
 
 def test_the_open_buttons_are_painted_with_their_group_colour():
@@ -143,4 +145,82 @@ def test_the_open_buttons_are_painted_with_their_group_colour():
         rule = re.search(rf"\.st-key-home_{key} button\{{([^}}]*)\}}", css)
         assert rule, f"{key}: no rule for its Open button"
         assert f"background-color:{fill}" in rule.group(1)
-        assert f"color:{home.BUTTON_TEXT}" in rule.group(1)
+        assert f"color:{shell.BUTTON_TEXT}" in rule.group(1)
+
+
+# --------------------------------------------------------------------------- #
+# The three levels of navigation inside a screen
+# --------------------------------------------------------------------------- #
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_every_screen_takes_its_group_colour_or_the_theme_accent():
+    for key, (*_rest, group) in shell.SECTIONS.items():
+        assert shell.screen_accent(key) == shell.GROUPS[group][0], key
+    config = tomllib.loads((ROOT / ".streamlit" / "config.toml").read_text())
+    accent = config["theme"]["light"]["primaryColor"]
+    for key in shell.UTILITIES:
+        assert shell.screen_accent(key) == accent, key
+    assert shell.screen_accent(shell.HOME) == accent
+
+
+def test_the_view_bar_text_is_readable_on_every_screen_colour():
+    """The chosen pill is filled with the screen colour and written in
+    BUTTON_TEXT: the same 4.5:1 as the Open buttons, theme accent included."""
+    colours = {shell.screen_accent(key) for key in shell.screen_keys()}
+    for colour in colours:
+        assert shell.contrast_ratio(colour, shell.BUTTON_TEXT) >= 4.5, colour
+
+
+@pytest.mark.parametrize("colour", ["#4c72b0", "#438452", "#bb5b25"])
+def test_navigation_css_styles_each_level_in_the_given_colour(colour):
+    css = shell.navigation_css(colour)
+    assert css.startswith("<style>") and css.endswith("</style>")
+    bar = f'[class*="st-key-{shell.VIEW_BAR_PREFIX}"]'
+    # Level 1: the chosen pill filled with the colour, its text white.
+    assert (f'{bar} label[data-testid="stRadioOption"][data-selected="true"]'
+            f'{{background:{colour};') in css
+    assert f'[data-selected="true"] p{{color:{shell.BUTTON_TEXT}}}' in css
+    # Level 2: the underline in the colour; the label back to the text colour.
+    assert f".react-aria-SelectionIndicator{{height:3px;background:{colour}}}" \
+        in css
+    assert '[aria-selected="true"] p{color:inherit}' in css
+    # Level 3: tabs inside a tab are restyled and lose the underline.
+    assert '.stTabs .stTabs [data-testid="stTab"]{' in css
+    assert ".stTabs .stTabs .react-aria-SelectionIndicator{display:none}" in css
+    # Tints are the same colour, not another one.
+    red, green, blue = (int(colour[i:i + 2], 16) for i in (1, 3, 5))
+    assert f"rgba({red},{green},{blue}," in css
+
+
+def test_navigation_css_targets_no_generated_class_name():
+    """Streamlit's st-emotion-cache-* names change between releases."""
+    assert "emotion" not in shell.navigation_css("#4c72b0")
+
+
+def test_every_view_selector_goes_through_view_bar():
+    """A view selector written out as a bare st.radio would escape the
+    stylesheet and keep the old look. The screens label their view selector
+    "View", and the analysis screen its family selector "Section"; a radio
+    with another label, even horizontal with its label hidden (the rpm/g
+    direction, the glycerol mode), sets an option and stays a radio."""
+    offenders = [path.name for path in sorted((ROOT / "sections").glob("*.py"))
+                 if re.search(r'st\.radio\(\s*"(View|Section)"', path.read_text())]
+    assert not offenders, f"view selector outside shell.view_bar: {offenders}"
+
+
+def test_view_bar_keeps_the_radio_key():
+    """Kept settings, session files and guide steps address the radio by its
+    own key; the prefix is only on the container around it."""
+    from streamlit.testing.v1 import AppTest
+
+    def app():
+        import shell
+        shell.view_bar("View", ["One", "Two"], "demo_view")
+
+    at = AppTest.from_function(app).run()
+    assert not at.exception
+    assert at.radio(key="demo_view").value == "One"
+    at.radio(key="demo_view").set_value("Two").run()
+    assert at.radio(key="demo_view").value == "Two"

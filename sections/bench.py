@@ -25,9 +25,10 @@ import bench as bn
 import vhh_core as vc
 from compute import analyze_one, classify_cached
 from shell import (AUTHOR, BENCH_VIEWS, DOI, FIT, SECTIONS, VERSION, Settings,
-                   current_sequences, data_download, kept, usage_prompt)
+                   current_sequences, data_download, kept, usage_prompt,
+                   view_bar)
 
-__version__ = "2026.12.01a"
+__version__ = "2026.12.03a"
 
 # Named rather than reached by index. The dispatch below used VIEWS[0] to
 # VIEWS[3] with an else, so inserting a view in the middle silently moved every
@@ -112,8 +113,7 @@ def render(settings: Settings) -> None:
         "coefficient and lysine count the analysis section already derives "
         "from the sequence, so none of those has to be typed again.")
 
-    view = st.radio("View", VIEWS, horizontal=True, label_visibility="collapsed",
-                    key=kept("bench_view"))
+    view = view_bar("View", VIEWS, kept("bench_view"))
 
     draw, needs_sequence = _views()[view]
     if needs_sequence:

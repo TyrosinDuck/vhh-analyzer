@@ -18,9 +18,9 @@ import pandas as pd
 import streamlit as st
 
 import provenance as pv
-from shell import FIT, REPO_URL, Settings, kept, usage_prompt
+from shell import FIT, REPO_URL, Settings, kept, usage_prompt, view_bar
 
-__version__ = "2026.12.01a"
+__version__ = "2026.12.03a"
 
 VIEWS = ["📋 By constant", "⚖️ By standing"]
 
@@ -73,8 +73,7 @@ def render(settings: Settings) -> None:
         "their function signatures and onto this register, which is why the "
         "value you read here is the value the code runs on.")
 
-    view = st.radio("View", VIEWS, horizontal=True, key=kept("pv_view"),
-                    label_visibility="collapsed")
+    view = view_bar("View", VIEWS, kept("pv_view"))
     st.divider()
 
     if view == VIEWS[0]:
