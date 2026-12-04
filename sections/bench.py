@@ -28,7 +28,7 @@ from shell import (AUTHOR, BENCH_VIEWS, DOI, FIT, SECTIONS, VERSION, Settings,
                    current_sequences, data_download, kept, usage_prompt,
                    view_bar)
 
-__version__ = "2026.12.03a"
+__version__ = "2026.12.04a"
 
 # Named rather than reached by index. The dispatch below used VIEWS[0] to
 # VIEWS[3] with an else, so inserting a view in the middle silently moved every
@@ -269,10 +269,11 @@ def _quantify(t: Tube) -> None:
             key=kept("q_cys"),
             help="The canonical VHH disulfide is formed in material from the "
                  "periplasm. Pairing two cysteines adds exactly 125 /M/cm, so "
-                 "the gap is 125 times the number of disulfides: about 0.5% "
-                 "for a VHH with the one canonical pair, and 6.6% for the "
-                 "most cysteine-rich sequence in this app's own library. It "
-                 "is the choice nobody makes explicitly.")
+                 "the gap is 125 times the number of disulfides: 0.35% to "
+                 "0.86% across the sequences in this app's own library that "
+                 "carry the one canonical pair, and 6.17% for human serum "
+                 "albumin, the largest gap in that library. It is the choice "
+                 "nobody makes explicitly.")
         # No fallback value here. A prefilled eps or molar mass would be
         # arbitrary: it has no source, and the mg/mL it produces looks exactly
         # like one computed from a real sequence. Empty until the user either

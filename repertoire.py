@@ -37,13 +37,21 @@ import vhh_core as vc
 __all__ = [
     "reference_report", "rare_residues", "rarity_table", "plot_rarity", "cdr_length_comparison", "cdr_length_context", "MIN_FOR_BARS",
     "plot_cdr_lengths", "composition_comparison", "plot_composition",
-    "RARE_THRESHOLD", "MIN_SUPPORT", "__version__",
+    "RARE_THRESHOLD", "MIN_SUPPORT", "UNUSUAL_LOW_PERCENTILE",
+    "UNUSUAL_HIGH_PERCENTILE", "__version__",
 ]
 
-__version__ = "2026.11.16a"
+__version__ = "2026.12.04a"
 
 RARE_THRESHOLD = 0.02      # frequency at or below this counts as unusual
 MIN_SUPPORT = 100          # positions backed by fewer reference sequences are set aside
+
+# The two ends of the reference distribution outside which a CDR length is
+# called unusual, read against the percentile this module reports. Written
+# here rather than inline so the provenance register can see them, and so the
+# table, its caption and the manual quote one pair of numbers.
+UNUSUAL_LOW_PERCENTILE = 5.0
+UNUSUAL_HIGH_PERCENTILE = 95.0
 
 
 def reference_report() -> dict:
@@ -243,6 +251,23 @@ def cdr_length_context(per_seq: pd.DataFrame,
     is 100% of itself, which says nothing and flattens the reference it is drawn
     against. What is worth knowing is how common that length is among real VHHs,
     and what fraction of them are shorter. That is what this returns.
+
+    ``percentile`` is a mid-rank: the reference shorter than this length, plus
+    half of the reference at it. A length is a bin rather than a point, and
+    with a bin that holds most of the repertoire the two edges of that bin sit
+    on opposite sides of the distribution. Taking the middle is what lets one
+    number be read as "where this length sits".
+
+    ``verdict`` is read off that same percentile, against
+    ``UNUSUAL_LOW_PERCENTILE`` and ``UNUSUAL_HIGH_PERCENTILE``. Until
+    2026-12-04 it was read off the bin edges instead, ``below < 0.05`` for
+    short and ``below + freq > 0.95`` for long, and a dominant bin tripped
+    both: CDR1 = 8, which is 90.5 per cent of the reference, has 5.06 per cent
+    below it and 95.56 per cent at or below it, so the modal length of the
+    repertoire was returned as "unusually long" next to a percentile of 50.
+    The same held for CDR2 = 8, and CDR2 = 7 came back "unusually short" on
+    1.6 per cent below it while itself holding 30 per cent. One number, one
+    rule: the verdict can no longer contradict the percentile beside it.
     """
     rows = []
     for _, seq_row in per_seq.iterrows():
@@ -258,13 +283,16 @@ def cdr_length_context(per_seq: pd.DataFrame,
             below = float(block[block["length"] < length]
                           ["reference_frequency"].sum())
             mode_row = block.loc[block["reference_frequency"].idxmax()]
+            percentile = round(100 * (below + freq / 2), 1)
             rows.append({
                 "name": seq_row["name"], "region": region, "length": int(length),
                 "reference_frequency": round(freq, 4),
-                "percentile": round(100 * (below + freq / 2), 1),
+                "percentile": percentile,
                 "natural_mode": int(mode_row["length"]),
-                "verdict": ("unusually short" if below < 0.05 else
-                            "unusually long" if below + freq > 0.95 else
+                "verdict": ("unusually short"
+                            if percentile < UNUSUAL_LOW_PERCENTILE else
+                            "unusually long"
+                            if percentile > UNUSUAL_HIGH_PERCENTILE else
                             "typical"),
             })
     return pd.DataFrame(rows)

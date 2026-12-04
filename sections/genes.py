@@ -15,7 +15,7 @@ from compute import (diagnose_gene, gc_fix_for, gc_profiles_for, gene_summary,
                      png_gc_comparison, png_gene_diagnosis)
 from shell import EXAMPLE, FIT, Settings, data_download, go_to, kept
 
-__version__ = "2026.12.01a"
+__version__ = "2026.12.04a"
 
 
 def render_gene_detail(name, gene_dna, diag, expected, cluster_window, gc_window):
@@ -184,10 +184,11 @@ def render_gene_detail(name, gene_dna, diag, expected, cluster_window, gc_window
         st.code(orf["protein"] or ", ", language="text")
         st.caption(f"{orf['protein_length']} residues.")
 
-    st.caption(
-        "**No CAI is reported.** A Codon Adaptation Index needs a full codon "
-        "usage table for the host; this app does not ship one, and inventing the "
-        "values would give a number that looks precise and means nothing.")
+    # A caption saying no CAI is reported used to close this screen. It was
+    # true of the version that shipped no codon usage table; the screen has
+    # reported a CAI since the measured Kazusa table was bundled, with the
+    # whole-organism caveat stated where the number is shown, and the caption
+    # contradicted the metric a few lines above it. See `codons.py`.
 
 
 def render(settings: Settings) -> None:

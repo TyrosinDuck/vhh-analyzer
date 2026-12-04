@@ -29,7 +29,7 @@ import vhh_core as vc
 
 __all__ = ["triage_table", "COLUMN_GROUPS", "FLAG_COLUMNS", "__version__"]
 
-__version__ = "2026.11.16a"
+__version__ = "2026.12.04a"
 
 # For the UI, so a column can be shown or hidden by theme rather than one by one
 COLUMN_GROUPS = {
@@ -66,6 +66,8 @@ def triage_table(seqs: dict[str, str], annotations: dict,
                  include_added: bool = True,
                  rare_threshold: float = rp.RARE_THRESHOLD,
                  min_support: int = rp.MIN_SUPPORT,
+                 agg_window: int | None = None,
+                 agg_threshold: float = vc.APR_THRESHOLD,
                  annotation_is_imgt: bool = False) -> pd.DataFrame:
     """Every per-sequence metric the app computes, one row each.
 
@@ -79,6 +81,13 @@ def triage_table(seqs: dict[str, str], annotations: dict,
     when it can; otherwise `specificity` re-annotates from its own anchors and
     leaves the cell empty when they do not hold. The regex annotation of
     `vhh_core` is never used for it, see the comment in `specificity.py`.
+
+    ``agg_window`` and ``agg_threshold`` are here for the same reason as
+    ``rare_threshold`` and ``min_support``: the screen shows this table beside
+    tabs that expose all four, and a column computed at the module default
+    while the tab beside it shows another number is the kind of disagreement
+    nobody goes looking for. ``agg_window`` of ``None`` means
+    `vhh_core.aggregation_profile`'s own default.
     """
     rows = []
     for name, seq in seqs.items():
@@ -113,8 +122,10 @@ def triage_table(seqs: dict[str, str], annotations: dict,
                         "n_liab_in_CDR": 0})
 
         def _agg():
-            profile = vc.aggregation_profile(seq)
-            regions = vc.aggregation_regions(profile, ann)
+            profile = (vc.aggregation_profile(seq) if agg_window is None
+                       else vc.aggregation_profile(seq, window=agg_window))
+            regions = vc.aggregation_regions(profile, ann,
+                                             threshold=agg_threshold)
             summary = vc.aggregation_summary(profile, regions)
             return summary["min_score"], summary["n_regions"]
         worst, n_apr = _safe(_agg, (None, None))

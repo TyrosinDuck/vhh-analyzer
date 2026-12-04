@@ -19,7 +19,7 @@ import streamlit as st
 import bench as bn
 from shell import AUTHOR, DOI, FIT, SECTIONS, VERSION, Settings, kept, view_bar
 
-__version__ = "2026.12.03a"
+__version__ = "2026.12.04a"
 
 V_TITRE = "🧪 Titre"
 V_ENRICHMENT = "📈 Enrichment"
@@ -137,13 +137,18 @@ directly: a titration in which an A260 of 1 corresponded to
 correspondence observed for a particular preparation on a particular
 instrument, not a physical constant, which is why it is editable here.
 
-**The optical route** is Day's relation for filamentous phage,
+**The optical route** works the absorbance out from the ssDNA the particle
+contains,
 
-    virions/mL = A269 x {bn.PHAGE_OPTICAL_CONSTANT:.0e} / (bases in the genome)
+    virions/mL = (A269 - A320) x {bn.PHAGE_OPTICAL_CONSTANT:.0e} / (bases in the genome)
 
-which works the absorbance out from the ssDNA the particle contains. Reading
-at 260 nm rather than 269, and without subtracting the A320 scatter, costs
-some accuracy but not an order of magnitude.
+in the form in which it circulates. This app reads at 260 nm rather than 269
+and subtracts no A320 scatter, which costs some accuracy but not an order of
+magnitude. The relation is often attributed to Day; that attribution has not
+been confirmed against any primary source, so it is not made here, and where
+the constant comes from is not established. The arithmetic is standard and
+reproducible, which is why this route is shown beside the empirical one
+rather than behind it.
 
 A gap this size between them is not rounding. It means one of the two is not
 describing your stock: most often the empirical factor was established on a
@@ -180,7 +185,9 @@ actually infect.
                     help="Absorbance x dilution x glycerol x the constant "
                          "above.")
     shown[1].metric("From the genome", f"{out['optical_per_ml']:.2e} /mL",
-                    help="Day's relation, from the genome length above.")
+                    help="The optical route, from the genome length above. "
+                         "Its constant has no confirmed primary source: see "
+                         "the note above and the provenance register.")
     shown[2].metric("Corrected A260", f"{out['a260_corrected']:.1f}",
                     help="What the undiluted stock would read, if it could be "
                          "read undiluted.")

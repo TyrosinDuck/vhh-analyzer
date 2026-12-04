@@ -43,7 +43,7 @@ __all__ = [
 
 # Bumped whenever the public API changes, so app.py can tell the user that a
 # module is out of date instead of crashing on a missing attribute.
-__version__ = "2026.11.23a"
+__version__ = "2026.12.04b"
 
 # --------------------------------------------------------------------------- #
 # Motif library, short protein elements only, see the module docstring
@@ -505,17 +505,39 @@ def load_primers(path: str | Path | None = None) -> pd.DataFrame:
 # Primer binding
 # --------------------------------------------------------------------------- #
 
+# No melting temperature is reported here, and that is a decision rather than
+# an omission.
+#
+# This function used to return one, from `Bio.SeqUtils.MeltingTemp.Tm_NN`
+# called with no arguments but the sequence. A nearest-neighbour Tm is a
+# function of the salt and the strand concentration as much as of the
+# sequence, and Biopython's defaults are 25 nM of each strand in 50 mM Na+
+# with no magnesium. Those are not PCR conditions: the bundled MP57 reads
+# 52.1 C there and about 62.5 C at 250 nM primer and 1.5 mM Mg2+, so the
+# column sat ten degrees under anything a user would set an annealing block
+# to, labelled only "Tm (C)", and went into the downloaded CSV that way. It
+# was the one user-facing number in this module that the provenance register
+# did not cover, because nothing named the conditions behind it.
+#
+# The honest fixes were two: take the conditions as inputs, or stop
+# reporting a temperature the app cannot stand behind. The second was chosen,
+# in December 2026. What the column was really used for is comparing two
+# oligos with each other, and `gc_percent`, already computed below, does that
+# without a buffer to assume. An app that does not know your reaction should
+# not print a number that looks like its annealing temperature.
+
+
 def primer_sites(record: SeqRecord, primer: str, circular: bool = True) -> list[dict]:
-    """Exact binding sites of a primer, with orientation, position and Tm.
+    """Exact binding sites of a primer, with orientation, position and GC.
 
     A primer written as the plus strand anneals to the minus strand and extends
     to the right (forward). A primer matching the reverse complement of the plus
     strand anneals to the plus strand and extends to the left (reverse). Both
     are reported, because which one a given primer is depends on where the
     target sits, not on the sequence alone.
-    """
-    from Bio.SeqUtils import MeltingTemp as mt
 
+    No melting temperature: see the comment above this function.
+    """
     primer = re.sub(r"[^ACGT]", "", primer.upper())
     if not primer:
         return []
@@ -523,7 +545,6 @@ def primer_sites(record: SeqRecord, primer: str, circular: bool = True) -> list[
     total = len(seq)
     search = seq + seq if circular else seq
     rc = str(Seq(primer).reverse_complement())
-    tm = round(mt.Tm_NN(Seq(primer)), 1)
     gc = round(100 * (primer.count("G") + primer.count("C")) / len(primer), 1)
 
     out = []
@@ -537,7 +558,7 @@ def primer_sites(record: SeqRecord, primer: str, circular: bool = True) -> list[
                 "end": (m.start() + len(pattern) - 1) % total + 1,
                 "extends": "rightwards (increasing coordinates)" if orientation == "forward"
                            else "leftwards (decreasing coordinates)",
-                "tm": tm, "gc_percent": gc, "length": len(primer),
+                "gc_percent": gc, "length": len(primer),
             })
     return out
 
@@ -551,12 +572,13 @@ def primer_report(plasmid: dict, primers: pd.DataFrame) -> pd.DataFrame:
         if not hits:
             rows.append({"primer": p["name"], "sequence": p["sequence"],
                          "binds": False, "orientation": "", "start": None, "end": None,
-                         "tm": None, "note": "no exact match in this plasmid"})
+                         "gc_percent": None,
+                         "note": "no exact match in this plasmid"})
             continue
         for h in hits:
             rows.append({"primer": p["name"], "sequence": p["sequence"], "binds": True,
                          "orientation": h["orientation"], "start": h["start"],
-                         "end": h["end"], "tm": h["tm"],
+                         "end": h["end"], "gc_percent": h["gc_percent"],
                          "note": str(p.get("note", ""))})
     return pd.DataFrame(rows)
 

@@ -56,8 +56,8 @@ the
 
 ## 2. Getting around
 
-The app opens on a home page with nine sections, sorted into three groups by
-the molecule they work on. The sidebar carries the same nine entries under the
+The app opens on a home page with ten sections, sorted into three groups by
+the molecule they work on. The sidebar carries the same ten entries under the
 same group titles, plus a **Home** button at the top and, below the divider,
 the **Manual** you are reading, the **Guides** (§2.2), a **Reference** screen
 and a **Provenance** register, available from every screen.
@@ -121,7 +121,11 @@ you go to another screen and come back: setting the CDR3 identity threshold of
 the clonal families to 90%, looking at the home page and returning finds it at
 90%, not back at its default. This lasts until the browser tab's session ends,
 which closing or reloading the tab does, and nothing of it is written anywhere
-(§13).
+(§13). The three settings in the sidebar of the analysis screen, pH, profile
+window and annotation method, were the exception until 2026-12-04: they are
+drawn on that screen alone, and leaving it took the widget away and the
+setting with it, so a pH set to 6.0 was back at 7.4 on return. They are kept
+like everything else now.
 
 Two kinds of setting go back to their default on purpose, when what they were
 set for changes:
@@ -279,7 +283,7 @@ top. Each family answers one question:
 | ⚠️ **Developability** | Will it behave? (§3.7–3.8, 3.8b, 3.8c, 3.8d) |
 | 🔗 **Comparison** | How do they compare with each other? (§3.9, 3.10, 3.12) |
 | 🌍 **Repertoire** | How do they compare with what is known? (§3.11, 3.11b, 3.11c) |
-| 🧪 **Outputs** | What do I make from them? (§3.13–3.15) |
+| 🧪 **Outputs** | What do I make from them? (§3.13–3.16) |
 
 Only the selected family executes. That is the whole point of a selector rather
 than nested tabs, Streamlit would run the bodies of nested tabs too. The
@@ -310,7 +314,7 @@ natural VHHs rather
 than against each other), and keeping it separate takes Comparison from 14 s to
 9 s.
 
-Inside a family, the views are still tabs, there are at most four, and they are
+Inside a family, the views are still tabs, there are at most five, and they are
 cheap relative to the family itself.
 
 ### 3.1 Giving it sequences
@@ -362,9 +366,14 @@ shared with whoever else is using the app at that moment. Split a large
 submission
 rather than working around it.
 
-A sequence containing a non-standard residue (B, X, Z, a stop…) is rejected by
-name.
-Fix or remove it rather than letting it through.
+A sequence containing a non-standard residue (B, X, Z) is rejected by
+name, and so is a stop, written `*` or `.`, with the suggestion of sending the
+read through the Sanger screen instead. Fix or remove it rather than letting
+it through. Until 2026-12-04 the stop was the one case where this was not
+true: whitespace, digits and gap characters are stripped before the alphabet
+is checked, and the stop was stripped with them, so a read that stopped
+halfway came through as a shorter protein with the two halves joined, and
+nothing said so.
 
 **Clearing the box.** The 🗑️ **Clear** button empties the sequence field in one
 click instead of selecting everything by hand. It is greyed out when the box is
@@ -435,13 +444,23 @@ orphan thiol.
 *These are synthetic sequences.* Nothing here predicts that they fold, express or bind
 anything. They are statistically plausible strings, and that is all.
 
-A check worth running: generate a set and send it through the analysis. On the
-bundled
-matrix every generated sequence annotates cleanly and scores 4/4 on the
-hallmarks,
-with molecular weights around 13.5–14 kDa, which is the sanity test that the
-matrix
-and the assembly are behaving.
+A check worth running: generate a set and send it through the analysis. What
+it should show is a set that looks like the matrix it came from, not a set
+that is uniformly canonical, and an earlier version of this section claimed
+the second. Measured on the bundled matrix, 500 sequences over five seeds:
+molecular weights run from 12.3 to 15.7 kDa, with 40% of them between 13.5
+and 14, and the **regex** annotator fails on 37% of them, naming the anchor
+it could not find, most often the FR4 `WGxGTxVTVSS`, the FR3 `RFTIS`-like
+motif or the FR2 `WxRQ`. That is the generator doing its job: the matrix has
+a position-by-position distribution and no notion of a motif, so sampling it
+independently per position breaks the anchors the regex scanner looks for,
+roughly as often as the matrix says those positions vary. ANARCI, which
+numbers rather than matching motifs, is the annotator to use on a generated
+set; its acceptance rate on this matrix has not been measured for this
+manual, so no figure is quoted for it here. The sanity check is that the
+lengths and the hallmark tetrad follow the matrix, which the generator can be
+asked to enforce, not that every sequence passes a scanner built for real
+scaffolds.
 
 ### 3.1c What kind of sequence is this?
 
@@ -697,13 +716,21 @@ flag the app can raise, one row per sequence, sortable by whichever column
 matters today.
 
 The columns come in groups you can show or hide (identity, physico-chemical,
-liabilities, aggregation, repertoire, cysteines, antibody-specific) and a
+liabilities, aggregation, repertoire, cysteines, antibody-specific,
+specificity, with physico-chemical off until you ask for it) and a
 *flags* view reduces everything to booleans, so "show me only the sequences with
 something wrong" is one checkbox.
 
-Every number here is produced by the same function that fills its own tab, so
-the
-triage table and the detailed tab can never disagree.
+Every number here is produced by the same function that fills its own tab,
+at the settings that tab is showing, so the triage table and the detailed tab
+cannot disagree. That now includes the settings you can move: the smoothing
+window and the aggregation threshold, the rarity threshold and the minimum
+support, and whether the added liability motifs count. Until 2026-12-04 the
+table recomputed those four columns at the module defaults whatever the
+sliders said, and the ranks of the Compare view were built on them, so moving
+a slider moved the tab and left the table behind. A tab you have not opened in
+this session has no setting of its own yet, and both sides use the default,
+which is what that tab would show the first time you draw it.
 
 **There is no overall score, deliberately.** Weighting a deamidation site against
 a hydrophobic patch against three divergent framework positions means choosing
@@ -1195,7 +1222,10 @@ often has none at all, which would leave the tab empty and tell you nothing. So
 *weakest windows* always lists the three lowest-scoring windows whether or not
 they cross the threshold, with their region and whether they fall in a CDR.
 That
-is the table to compare candidates on.
+is the table to compare candidates on. Its `below_threshold` column answers
+against the threshold you set above it; until 2026-12-04 it answered against
+the default whatever the slider said, in the table and in the CSV downloaded
+from it.
 
 In the summary, `Mean` is higher-is-better and `Worst` is the single lowest
 window. `Worst` is usually what decides whether a candidate behaves: one bad
@@ -1619,6 +1649,16 @@ A residue absent from the reference may be a genuine novelty, a germline this
 set
 under-samples, or the very mutation you selected for.
 
+**This view needs IMGT numbering**, so it needs ANARCI and HMMER, which the
+rare-residue table does not fall back from: a position has to be an IMGT
+position before its frequency means anything. Where the numbering fails, each
+sequence comes back with nothing compared and the reason in its `note` column,
+and the screen says that nothing was compared rather than that nothing was
+flagged. Until 2026-12-04 it said "every position matches the natural
+repertoire" in that case, which is a clean bill of health for a comparison
+that never ran, and which is what a deployment without HMMER would have shown
+every time.
+
 **Your set vs the natural repertoire.** CDR length distributions and per-region
 amino-acid composition, your set shown against the reference.
 
@@ -1636,13 +1676,25 @@ point.
 
 Either way, a **"where each CDR length sits"** table gives the number that
 matters: the frequency of that exact length in the reference, and the
-percentile, the fraction of natural VHHs with a shorter CDR there. A CDR3 of 13
+percentile. A CDR3 of 13
 comes out at
 the 15th percentile against a distribution peaking at 17, which is a far more
 useful statement than any bar. Lengths below the 5th or above the 95th
 percentile
 are called unusual, and unusual is not wrong: a long CDR3 is often exactly what
-you selected for. After a panning this is
+you selected for.
+
+**What the percentile is, exactly,** because the verdict beside it is read
+off this number and nothing else: the reference shorter than that length,
+plus half of the reference at it. A length is a bin, not a point, and the
+half is what lets one number stand for where the bin sits. Until 2026-12-04
+the verdict was read off the bin edges instead, which is why a CDR1 of 8, the
+single most ordinary length a VHH can have and 90.5% of the whole reference,
+came back as "unusually long" next to a percentile of 50: 5.06% of the
+reference is shorter than 8, and 95.56% is 8 or shorter, so a bin that wide
+trips the long test on its upper edge. CDR2 of 8 did the same, and CDR2 of 7
+came back "unusually short" on the 1.6% below it while itself holding 30% of
+the repertoire. One number and one rule now. After a panning this is
 what says whether the selection was biased: a shift towards long CDR3s, an
 enrichment in charged residues, a depletion of the tyrosine and glycine that
 are the
@@ -2538,11 +2590,15 @@ set a reagent excess or scaled a whole table of yields.
 **Cystines formed or all reduced.** Pairing two cysteines adds exactly
 125 /M/cm, so the gap between the two values is 125 times the number of
 disulfides, and the *relative* gap depends entirely on how many cysteines the
-sequence has. Measured across this app's own sequence library: 0.5% to 0.9%
-for the single-disulfide VHHs, 1.3% for hen lysozyme, and 6.6% for human serum
-albumin with its seventeen pairs. An earlier version of this manual said "about
-1%", which held for a typical VHH and was wrong by a factor of six for a
-cysteine-rich construct. This is the choice nobody makes explicitly. A VHH from
+sequence has. Recomputed across this app's own sequence library, as a fraction
+of the cystine value: 0.35% to 0.86% for the sequences carrying exactly one
+pair, 1.32% for hen lysozyme, and 6.17% for human serum albumin, whose 35
+cysteines are seventeen pairs and the free thiol at Cys34. That is the largest
+gap in the library, though not its most cysteine-rich sequence, which is mouse
+serum albumin at 36 cysteines and 5.55%. An earlier version of this manual
+said "about 1%", which held for a typical VHH and was wrong by a factor of six
+for a cysteine-rich construct; the version after it said 0.5% to 0.9%, a lower
+bound none of the single-pair sequences in the library actually reaches. This is the choice nobody makes explicitly. A VHH from
 the periplasm has its canonical disulfide formed, so the cystine value is
 usually the right one.
 
@@ -3035,9 +3091,14 @@ Tween 20) cannot be converted, and offer only the form the recipe names.
 
 **No molar mass is typed anywhere.** Each is derived from the formula with
 the abridged standard atomic weights of the IUPAC Commission on Isotopic
-Abundances and Atomic Weights (CIAAW), based on the *Atomic Weights 2021*
-report (Prohaska et al., Pure Appl. Chem. 2022, doi:10.1515/pac-2019-0603),
-copied into `buffers.py` with the date. A formula containing an element that
+Abundances and Atomic Weights (CIAAW), copied into `buffers.py` with the date
+they were taken, 2026-11-12, from a page that heads the table *Abridged
+Standard Atomic Weights 2024*. An earlier version of this section, and of the
+comment in the code, called the table *Atomic Weights 2021* and cited the
+IUPAC technical report of that edition (Prohaska et al., Pure Appl. Chem.
+2022, doi:10.1515/pac-2019-0603); the values here are the later revision,
+zirconium at 91.222 among them, so that report is background rather than
+their source. A formula containing an element that
 is not in that table is refused rather than given a weight from somewhere
 else.
 
@@ -3156,7 +3217,10 @@ not the length of the helper phage; M13mp18 is 7249 bases. Reading at 260 nm
 rather than 269, and without subtracting the A320 scatter, costs some accuracy
 but not an order of magnitude.
 
-On the same reading these two differ by a factor of roughly 275. A gap that
+On the same reading these two differ by a factor of 276, which the screen
+works out from the three constants rather than quoting: 6e16 divided by
+7249 bases divided by 3e10 is 275.9, and this paragraph said 275 while the
+screen said 276. A gap that
 size is not rounding, and the app says so rather than choosing for you. It
 means one of the two is not describing your stock: most often the empirical
 factor was established on a different preparation, or the reading carries a
@@ -4119,6 +4183,34 @@ The bundled list is MP57, GIII, FP and RP, in `data/primers.csv`. You can
 upload your
 own CSV with `name,sequence` columns; nothing is stored.
 
+That file carries a `source` column since 2026-12-04, and one of its four
+entries needed it. **GIII is stored as the reverse complement of the oligo
+Pardon et al. publish**, which reads `CCACAGACAGCCCTCATAG`. It binds either
+way here, because every primer is tried as written and as its reverse
+complement, so nothing in the app was wrong; what was wrong is that somebody
+ordering from the file would have received the other strand, and the note said
+only "see orientation note". MP57 is stored as published. FP and RP are
+laboratory stock sequences that this repository does not trace to a primary
+source, and the column says that rather than leaving it blank.
+
+**No melting temperature is reported, and that is deliberate.** The table
+gives each primer's GC instead. One was reported until December 2026,
+computed by Biopython's `Tm_NN` called with the sequence and nothing else,
+which means its defaults: the nearest-neighbour table of Allawi and
+SantaLucia 1997 at 25 nM of each strand in 50 mM Na+ with no magnesium. Those
+are not PCR conditions. The bundled MP57 read 52.1 °C there, against about
+62.5 °C at 250 nM primer and 1.5 mM Mg2+, so the column sat roughly ten
+degrees under anything you would set an annealing block to, was labelled only
+"Tm (°C)", and went into the downloaded CSV that way.
+
+There were two honest ways out: take the concentration and the salts as
+inputs, or stop reporting a temperature this app cannot stand behind. The
+second was chosen. What the column was really used for is comparing two
+oligos with each other, and GC does that without a buffer to assume. For a
+real annealing temperature, use a calculator you can give your own conditions
+to, your polymerase supplier's for preference, since the nearest-neighbour
+table and the salt correction differ between them.
+
 ### 11.3 The plan
 
 The app cuts, joins and translates **every candidate enzyme pair for real**,
@@ -4429,6 +4521,20 @@ expression, which has no name to report and would drown the result in array
 indices. The honest claim is that every *named* number is accounted for, not
 every number, and the page says so.
 
+That gap is not theoretical, and the December 2026 audit walked into it. The
+six thresholds of the developability flags, the ones that put "Instability
+index ≥ 40" or "3 methionines, oxidation liability" on the properties table,
+were written inside the `if` that fires on each of them, so six numbers a user
+reads as warnings were absent from the page that says what the app's numbers
+rest on. They are named constants now, registered like the rest: one carries a
+publication, ExPASy's own cut for the instability index, and five are this
+laboratory's triage cuts, which is what the register says about them. The two
+percentiles that decide whether a CDR length is called unusual went the same
+way. The primer Tm, the one user-facing number of the cloning screen that had
+no provenance at all, went the other way and was removed. The
+rule the audit suggests, and which the suite cannot enforce: a number a user
+will read is a named constant, whatever it costs in line length.
+
 **The values on that page are read from the modules that own them while the
 page is drawn.** No constant is typed into the register, and the test suite
 parses the file and fails if a number appears in it. So the page cannot show a
@@ -4477,11 +4583,14 @@ tab does. The Sanger screen also has a **Forget these files** button (§8.1d).
 Results are held in a short-lived cache (10 minutes, 8 entries for analyses,
 with per-item caps elsewhere) which exists only to keep the controls
 responsive. It is
-cleared when it expires and when the app restarts. Nothing reaches disk; the
-one
-exception is the alignment step, which writes a temporary FASTA that is deleted
-as soon
-as the figure is rendered.
+cleared when it expires and when the app restarts. Nothing is written to
+persistent storage. Several steps do write to a temporary directory that is
+destroyed in the same block that creates it: the alignment, which hands a
+FASTA to FAMSA, and the builders of the PDF report, the batch sheet, the
+label sheet, the plate map and the campaign report, each of which writes the
+file it then hands to your browser. An earlier version of this section named
+the alignment as the only exception, which was too narrow. None of them
+outlives the request.
 
 **But the app runs on Streamlit Community Cloud, i.e. on third-party infrastructure.**
 Traffic is encrypted and nothing is stored, but the data does pass through a

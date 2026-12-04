@@ -48,7 +48,7 @@ import vhh_core as vc
 
 from shell import CACHE_MAX_ENTRIES, CACHE_TTL, _FIG_CACHE, fig_to_png
 
-__version__ = "2026.12.01a"
+__version__ = "2026.12.04a"
 
 def _analyze(seqs: dict[str, str], ph: float, method: str):
     return vc.analyze(seqs, ph=ph, method=method)
@@ -387,7 +387,7 @@ def aggregation_for(seq, ann, window, threshold):
     profile = vc.aggregation_profile(seq, window=window)
     regions = vc.aggregation_regions(profile, ann, threshold=threshold)
     return (profile, regions, vc.aggregation_summary(profile, regions),
-            vc.weakest_windows(profile, ann))
+            vc.weakest_windows(profile, ann, threshold=threshold))
 
 
 @st.cache_data(ttl=CACHE_TTL, max_entries=CACHE_MAX_ENTRIES, show_spinner=False)
@@ -465,9 +465,25 @@ def png_differences(reference, seqs, reference_name):
 
 
 @st.cache_data(show_spinner=False, ttl=CACHE_TTL or 60, max_entries=16)
-def triage_for(seqs, anns, kinds, ph, include_added, annotation_is_imgt=False):
+def triage_for(seqs, anns, kinds, ph, include_added,
+               agg_window=None, agg_threshold=None,
+               rare_threshold=None, min_support=None,
+               annotation_is_imgt=False):
+    """The triage table, at the settings the detail tabs are showing.
+
+    Every setting the screen exposes is an argument, and so part of the cache
+    key: a table computed at one threshold must never be served for another.
+    `sections.analysis.detail_settings` is what fills them, and ``None``
+    means "whatever `triage.triage_table` defaults to", which is what the
+    detail tab would show for a setting nobody has touched.
+    """
+    extra = {name: value for name, value in (("agg_window", agg_window),
+                                             ("agg_threshold", agg_threshold),
+                                             ("rare_threshold", rare_threshold),
+                                             ("min_support", min_support))
+             if value is not None}
     return tg.triage_table(seqs, anns, kinds, ph=ph, include_added=include_added,
-                           annotation_is_imgt=annotation_is_imgt)
+                           annotation_is_imgt=annotation_is_imgt, **extra)
 
 
 @st.cache_data(show_spinner=False, ttl=CACHE_TTL or 60, max_entries=16)

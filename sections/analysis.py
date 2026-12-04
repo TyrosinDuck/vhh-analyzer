@@ -68,7 +68,46 @@ from shell import (ANALYSIS_FAMILIES, APP_NAME, AUTHOR, BUILD, CACHE_TTL, CODE,
                    data_download, fig_to_png, footer, go_to, kept,
                    runtime_versions, tabs_default, usage_prompt, view_bar)
 
-__version__ = "2026.12.03a"
+__version__ = "2026.12.04b"
+
+
+# The five settings the detail tabs put in front of the user, each of which
+# also changes a column of the triage table. Their keys are written once,
+# here, because `kept(...)` at the widget and `detail_settings()` at the
+# triage call are the two ends of one wire: a key spelled in two places is two
+# lists of the same thing, and a typo at either end fails silently, by giving
+# the triage table the module default while the tab shows something else.
+#
+# That is what used to happen for all five: the triage call passed none of
+# them, so moving the smoothing window, the aggregation threshold, the rarity
+# threshold or the minimum support, or unticking the added motifs, changed the
+# detail tab and left `worst_window`, `n_apr`, `n_unusual` and
+# `liability_score` in the triage table, and the ranks of the Compare view
+# with them, reading off the defaults. The manual said the two could never
+# disagree; now they cannot.
+K_AGG_WINDOW = "agg_window"
+K_AGG_THRESHOLD = "agg_threshold"
+K_RARE_THRESHOLD = "rare_threshold"
+K_RARE_MIN_SUPPORT = "rare_min_support"
+K_ADDED_MOTIFS = "dev_added_motifs"
+
+
+def detail_settings() -> dict:
+    """What the detail tabs are set to, read as the triage table must read it.
+
+    A tab that has not been opened in this session has never drawn its
+    widgets, so its key is absent from the session state and the module
+    default is the answer: which is also what that tab would show the first
+    time it is drawn, so the two still agree.
+    """
+    get = st.session_state.get
+    return {
+        "agg_window": int(get(K_AGG_WINDOW, vc.DEFAULTS["profile_window"])),
+        "agg_threshold": float(get(K_AGG_THRESHOLD, vc.APR_THRESHOLD)),
+        "rare_threshold": float(get(K_RARE_THRESHOLD, rep.RARE_THRESHOLD)),
+        "min_support": int(get(K_RARE_MIN_SUPPORT, rep.MIN_SUPPORT)),
+        "include_added": bool(get(K_ADDED_MOTIFS, True)),
+    }
 
 
 @dataclass
@@ -358,8 +397,13 @@ def _triage(r: Run) -> None:
     # would be cheap; what it would not be is guaranteed to be the same table,
     # if one day one tab passed a different argument than the other.
     with st.spinner("Collecting…"):
+        settings = detail_settings()
         table = triage_for(sequences, annotations, kinds, ph,
-                           include_added=True,
+                           include_added=settings["include_added"],
+                           agg_window=settings["agg_window"],
+                           agg_threshold=settings["agg_threshold"],
+                           rare_threshold=settings["rare_threshold"],
+                           min_support=settings["min_support"],
                            annotation_is_imgt=_annotator_used(
                                sequences, r.method) == "ANARCI / IMGT")
 
@@ -1031,7 +1075,7 @@ def _risk(r: Run) -> None:
 
         include_added = st.checkbox(
             "Include the motifs added on top of the in-house scale",
-            key=kept("dev_added_motifs", True),
+            key=kept(K_ADDED_MOTIFS, True),
             help="Fragmentation (DP), RGD and hydrophobic patches are not part of the "
                  "original scoring scale; untick to reproduce its totals exactly.")
 
@@ -1292,14 +1336,14 @@ def _risk(r: Run) -> None:
         agg_cols = st.columns(3)
         with agg_cols[0]:
             agg_window = st.slider("Smoothing window", 3, 15, step=2,
-                                   key=kept("agg_window",
+                                   key=kept(K_AGG_WINDOW,
                                             int(vc.DEFAULTS["profile_window"])),
                                    help="Wider smoothing finds longer stretches and "
                                         "hides short ones.")
         with agg_cols[1]:
             agg_threshold = st.slider("Aggregation-prone threshold", -1.0, 0.5,
                                       step=0.05,
-                                      key=kept("agg_threshold",
+                                      key=kept(K_AGG_THRESHOLD,
                                                float(vc.APR_THRESHOLD)),
                                       help="A window scoring below this is called "
                                            "aggregation-prone. Negative leans prone, "
@@ -1688,7 +1732,17 @@ def _clinical_context(r: Run) -> None:
             for name, seq in scored.items()]
     table = pd.DataFrame(rows)
 
-    off_scheme = [row["name"] for row in rows if not row.get("scheme_ok")]
+    unmeasured = [row["name"] for row in rows if row.get("error")]
+    if unmeasured:
+        st.warning(
+            "**" + ", ".join(unmeasured) + "**: the CDRs could not be "
+            "located, so there is nothing to place against the clinical set. "
+            "The regex anchors need a canonical scaffold; a sequence that "
+            "does not carry one, a synthetic sequence among them, has to be "
+            "numbered rather than matched. " + anarci_requirement(), icon="⚠️")
+
+    off_scheme = [row["name"] for row in rows
+                  if not row.get("scheme_ok") and not row.get("error")]
     if off_scheme:
         st.warning(
             "TNP counts CDR residues in IMGT numbering, and these sequences "
@@ -2223,7 +2277,7 @@ def _repertoire(r: Run) -> None:
                 with rc[0]:
                     rare_thr = st.slider("Rare at or below", 0.001, 0.10,
                                          step=0.001, format="%.3f",
-                                         key=kept("rare_threshold",
+                                         key=kept(K_RARE_THRESHOLD,
                                                   float(rep.RARE_THRESHOLD)))
                 with rc[1]:
                     # The slider ends at the best-supported position in the
@@ -2232,7 +2286,7 @@ def _repertoire(r: Run) -> None:
                     # would silently cut the range short on a bigger reference.
                     min_sup = st.slider("Minimum support", 0,
                                         int(ref["max_support"]), step=50,
-                                        key=kept("rare_min_support",
+                                        key=kept(K_RARE_MIN_SUPPORT,
                                                  int(rep.MIN_SUPPORT),
                                                  follows=int(ref["max_support"])),
                                         help="Positions backed by fewer reference "
@@ -2261,8 +2315,25 @@ def _repertoire(r: Run) -> None:
                                        file_name="unusual_framework_residues.csv",
                                        mime="text/csv")
                 else:
-                    st.success("No framework residue falls below the threshold, "
-                               "every position matches the natural repertoire.")
+                    # An empty `flagged` means either that nothing was rare or
+                    # that nothing could be compared: `rarity_table` turns a
+                    # failure per sequence into a row with `compared` 0 and the
+                    # reason in `note`, and the commonest reason on a server is
+                    # that ANARCI cannot number without HMMER. Saying "every
+                    # position matches the natural repertoire" there reads as a
+                    # clean bill of health for a comparison that never ran.
+                    compared = (summary["compared"].sum()
+                                if "compared" in summary else 0)
+                    if compared:
+                        st.success(
+                            "No framework residue falls below the threshold, "
+                            "every position matches the natural repertoire.")
+                    else:
+                        st.warning(
+                            "Nothing was compared, so nothing is flagged. This "
+                            "view needs IMGT numbering, which needs ANARCI and "
+                            "HMMER; the `note` column of the table above gives "
+                            "the reason for each sequence.", icon="⚠️")
 
                 if rare_plot:
                     for name, seq in heavy_sequences.items():
@@ -2320,11 +2391,15 @@ def _repertoire(r: Run) -> None:
                                              st.column_config.NumberColumn(
                                                  "Most common length")})
                         st.caption(
-                            "`Percentile` is the fraction of natural VHHs with a "
-                            "shorter CDR of that region. The verdict calls a length "
-                            "unusual below the 5th or above the 95th percentile, "
-                            "unusual is not wrong, and a long CDR3 is often exactly "
-                            "what you selected for.")
+                            "`Percentile` is where that length sits in the "
+                            "reference: the natural VHHs with a shorter CDR of "
+                            "that region, plus half of those with exactly this "
+                            "one, because a length is a bin and not a point. "
+                            "The verdict reads off that same number, unusual "
+                            f"below the {rep.UNUSUAL_LOW_PERCENTILE:.0f}th or "
+                            f"above the {rep.UNUSUAL_HIGH_PERCENTILE:.0f}th "
+                            "percentile, and unusual is not wrong: a long CDR3 "
+                            "is often exactly what you selected for.")
                         data_download("Where each length sits", context,
                                       "cdr_length_context.csv",
                                       key="dl_cdr_context")

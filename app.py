@@ -127,34 +127,34 @@ st.set_page_config(page_title=APP_NAME, page_icon=APP_ICON, layout="wide")
 # The analysis modules live in separate files that are updated together with this
 # one. Copying only app.py across used to fail deep inside a call with an opaque
 # AttributeError; this turns that into a message naming the stale file.
-REQUIRED_MODULES = {"vhh_core": "2026.11.24a", "sanger": "2026.12.01c",
+REQUIRED_MODULES = {"vhh_core": "2026.12.04a", "sanger": "2026.12.01c",
                     "session": "2026.11.24a",
-                    "provenance": "2026.11.23a",
+                    "provenance": "2026.12.04b",
                     "sections.provenance": "2026.12.03a",
-                    "cloning": "2026.11.23a", "generator": "2026.11.17a",
+                    "cloning": "2026.12.04b", "generator": "2026.12.04a",
                     "constructs": "2026.11.23a",
-                    "repertoire": "2026.11.16a",
-                    "triage": "2026.11.16a", "ranking": "2026.11.17a", "codons": "2026.11.17a",
-                    "library": "2026.11.13b", "structure": "2026.11.16a",
-                    "shell": "2026.12.03a", "compute": "2026.12.01a",
+                    "repertoire": "2026.12.04a",
+                    "triage": "2026.12.04a", "ranking": "2026.11.17a", "codons": "2026.11.17a",
+                    "library": "2026.11.13b", "structure": "2026.12.04a",
+                    "shell": "2026.12.04a", "compute": "2026.12.04a",
                     "af3": "2026.11.17a",
                     "demo": "2026.11.16a",
                     "reference": "2026.11.12a",
-                    "sections.analysis": "2026.12.03a",
-                    "specificity": "2026.11.23a",
-                    "tnp": "2026.11.19a",
+                    "sections.analysis": "2026.12.04b",
+                    "specificity": "2026.12.04a",
+                    "tnp": "2026.12.04a",
                     "sabdab": "2026.11.12a",
                     "elsewhere": "2026.11.12b",
-                    "sections.bench": "2026.12.03a",
-                    "sections.phage": "2026.12.03a",
+                    "sections.bench": "2026.12.04a",
+                    "sections.phage": "2026.12.04a",
                     "plates": "2026.11.23a",
                     "sections.plates": "2026.12.03a",
                     "sections.buffers": "2026.12.03a",
-                    "buffers": "2026.11.12b",
+                    "buffers": "2026.12.04a",
                     "sections.reference": "2026.12.03a",
                     "bench": "2026.11.23a",
-                    "sections.cloning": "2026.12.01a",
-                    "sections.genes": "2026.12.01a",
+                    "sections.cloning": "2026.12.04b",
+                    "sections.genes": "2026.12.04a",
                     "guides": "2026.11.24c",
                     "sections.guides": "2026.12.01a",
                     "sections.home": "2026.12.03a",
@@ -289,16 +289,27 @@ with st.sidebar:
         # and so on before rerunning; the bounds here are the ones
         # `session.METHODS_SETTINGS` validates a file against, and a test
         # checks the two agree.
-        ph = st.slider("pH for net charge", 3.0, 10.0, vc.DEFAULTS["ph"], 0.1,
-                       key="set_ph",
+        #
+        # Through `shell.kept`, because this sidebar is drawn only on the
+        # analysis screen. Until 2026-12-04 these three were plain keyed
+        # widgets: leaving the screen took the widget away, Streamlit dropped
+        # the entry with it, and a pH set to 6.0 was back at 7.4 on return,
+        # while the manual promised that a setting stays as you set it. The
+        # defaults move here from the widgets' own arguments, which is what
+        # `kept` asks for: a widget given both warns, and the session-state
+        # entry wins anyway.
+        ph = st.slider("pH for net charge", 3.0, 10.0, step=0.1,
+                       key=shell.kept("set_ph", float(vc.DEFAULTS["ph"])),
                        help="Net charge and the stability flags use this pH.")
-        window = st.slider("Profile window (residues)", 3, 21,
-                           vc.DEFAULTS["profile_window"], 2, key="set_window",
+        window = st.slider("Profile window (residues)", 3, 21, step=2,
+                           key=shell.kept("set_window",
+                                          int(vc.DEFAULTS["profile_window"])),
                            help="Sliding window for the per-residue profiles.")
         has_anarci = anarci_status()
         options = ["auto", "regex"] + (["anarci"] if has_anarci else [])
         method = st.selectbox(
-            "CDR annotation method", options, index=0, key="set_method",
+            "CDR annotation method", options,
+            key=shell.kept("set_method", options[0], among=options),
             help="'auto' uses ANARCI when available and falls back to the regex "
                  "anchors otherwise.")
         st.caption(f"ANARCI: "

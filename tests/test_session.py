@@ -265,7 +265,11 @@ def test_the_sidebar_widgets_carry_the_keys_the_restore_writes():
     app = (ROOT / "app.py").read_text(encoding="utf-8")
     analysis = (ROOT / "sections" / "analysis.py").read_text(encoding="utf-8")
     for key in ("set_ph", "set_window", "set_method"):
-        assert f'key="{key}"' in app, f"{key} is not a widget key in app.py"
+        # Through `shell.kept`, which returns the key it is given, since
+        # 2026-12-04: the sidebar is drawn on one screen only, so without it
+        # these three were dropped the moment another screen was opened.
+        assert f'shell.kept("{key}"' in app, \
+            f"{key} is not a kept widget key in app.py"
         assert f'"pending_{key}"' in analysis, \
             f"nothing in the analysis screen fills pending_{key}"
     assert 'key.startswith("pending_")' in app, \

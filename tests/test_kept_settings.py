@@ -321,3 +321,25 @@ def test_a_reloaded_record_keeps_its_measured_mass():
                  if p != name)
     at.selectbox(key="bench_seq").set_value(other).run()
     assert at.number_input(key="b_mass").value != 13850.0
+
+
+def test_the_sidebar_settings_survive_a_visit_elsewhere():
+    """The three in the sidebar were the ones `kept` never covered.
+
+    They are drawn on the analysis screen alone, so leaving it took the
+    widgets away and Streamlit dropped their entries: a pH set to 6.0 and a
+    profile window set to 15 were back at the defaults on return, while the
+    manual promised a setting stays as you set it. Found by the December 2026
+    audit, which measured exactly this trip.
+    """
+    at = _fresh(shell.EXAMPLE)
+    _click(at, ANALYSIS)
+    _slider(at, "pH for net charge").set_value(6.0).run()
+    _slider(at, "Profile window (residues)").set_value(15).run()
+    assert not at.exception
+
+    _click(at, BENCH)
+    _click(at, ANALYSIS)
+    assert not at.exception
+    assert _slider(at, "pH for net charge").value == 6.0
+    assert _slider(at, "Profile window (residues)").value == 15

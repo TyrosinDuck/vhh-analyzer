@@ -60,7 +60,7 @@ import pandas as pd
 
 import vhh_core as vc
 
-__version__ = "2026.11.19a"
+__version__ = "2026.12.04a"
 
 __all__ = [
     "METRICS", "SEQUENCE_METRICS", "STRUCTURAL_METRICS", "FLAG_ORDER",
@@ -220,7 +220,21 @@ def cdr_lengths(seq: str, annotation: dict | None = None,
     are real but not comparable to them.
     """
     if annotation is None:
-        annotation, method = vc.annotate(seq)
+        # A sequence the caller could not annotate arrives here with nothing,
+        # and annotating it again fails the same way: the regex scanner raises
+        # when a landmark is missing, which is what a synthetic sequence
+        # sampled position by position does, and any non-canonical scaffold
+        # on a deployment without ANARCI. Raising from here took the whole
+        # screen down with a traceback, because the one caller that wraps this
+        # in a try, `profile_table`, is not the one the app uses. No lengths
+        # and a stated reason instead.
+        try:
+            annotation, method = vc.annotate(seq)
+        except Exception as exc:                          # noqa: BLE001
+            return {"method": "unavailable", "scheme_ok": False,
+                    "multi_domain": False, "error": str(exc),
+                    "cdr1_length": None, "cdr2_length": None,
+                    "cdr3_length": None, "total_cdr_length": None}
     method = method or "unknown"
 
     lengths = {"method": method, "scheme_ok": "IMGT" in method.upper(),
@@ -270,6 +284,10 @@ def profile(name: str, seq: str, annotation: dict | None = None,
            "multi_domain": lengths.get("multi_domain", False),
            "cdr1_length": lengths["cdr1_length"],
            "cdr2_length": lengths["cdr2_length"]}
+    # Carried rather than dropped: a row with no lengths has to be able to say
+    # why, or the screen shows blanks nobody can account for.
+    if lengths.get("error"):
+        row["error"] = lengths["error"]
     flags = {}
     for metric in METRICS:
         value = values.get(metric)

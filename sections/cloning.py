@@ -19,7 +19,7 @@ from compute import (derive_layout_cached, load_plasmid_cached, plan_cloning_cac
                      png_plasmid_map, primer_report_cached)
 from shell import FIT, Settings, data_download, footer, kept
 
-__version__ = "2026.12.01a"
+__version__ = "2026.12.04b"
 
 
 def render(settings: Settings) -> None:
@@ -369,9 +369,20 @@ sequencing section of this app reads the .ab1 files back and confirms the casset
         binding = full_report[full_report["binds"]] if len(full_report) else full_report
         if len(binding):
             st.dataframe(binding[["primer", "sequence", "orientation", "start", "end",
-                                  "tm"]], hide_index=True, **FIT,
-                         column_config={"tm": st.column_config.NumberColumn(
-                             "Tm (°C)", format="%.1f")})
+                                  "gc_percent"]], hide_index=True, **FIT,
+                         column_config={"gc_percent":
+                                        st.column_config.NumberColumn(
+                                            "GC (%)", format="%.1f")})
+            st.caption(
+                "**No melting temperature here.** One was reported until "
+                "December 2026, at Biopython's default conditions: 25 nM of "
+                "each strand in 50 mM Na⁺ with no magnesium. Those are not "
+                "PCR conditions, and the number sat about 10 °C under what "
+                "the same oligo gives in a reaction, which is the wrong "
+                "number to set an annealing block from. This app does not "
+                "know your buffer, so it reports GC, which needs none, and "
+                "leaves the Tm to a calculator you can give your own "
+                "conditions to.")
             data_download("Primers on this vector", full_report,
                           "primer_report.csv", key="dl_primer_report",
                           help="Every primer checked, including those that do "

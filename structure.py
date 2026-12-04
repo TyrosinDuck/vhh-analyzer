@@ -71,7 +71,7 @@ __all__ = [
     "PATCH_CONTACT", "PATCH_MIN_SIZE", "PATCH_MIN_REL", "__version__",
 ]
 
-__version__ = "2026.11.16a"
+__version__ = "2026.12.04a"
 
 
 def _three_to_one(resname: str) -> str | None:
@@ -106,8 +106,10 @@ TIEN_MAX_ASA = {
 BURIED_MAX = 0.20
 EXPOSED_MIN = 0.50
 
-# A disulfide S–S bond is ~2.05 Å. 2.5 Å is comfortably past any real bond and
-# still far short of the ~3.5 Å at which two unbonded sulfurs can sit.
+# A disulfide S–S bond is ~2.02 Å, the Engh & Huber standard length; this
+# comment said 2.05 until 2026-12-04, which no table consulted gives. 2.5 Å
+# is comfortably past any real bond and still far short of the ~3.5 Å at
+# which two unbonded sulfurs can sit, so the cut-off itself is unaffected.
 SS_MAX_DISTANCE = 2.5
 
 # Residues counted as hydrophobic when looking for surface patches. Deliberately

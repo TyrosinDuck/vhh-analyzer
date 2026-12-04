@@ -20,17 +20,25 @@ import csv
 import re
 from pathlib import Path
 
-__version__ = "2026.11.12b"
+__version__ = "2026.12.04a"
 
 DATA_DIR = Path(__file__).parent / "data" / "buffers"
 
 # Abridged standard atomic weights, five significant figures, as published by
 # the IUPAC Commission on Isotopic Abundances and Atomic Weights (CIAAW):
-# https://www.ciaaw.org/abridged-atomic-weights.htm, based on T. Prohaska et
-# al., "Standard atomic weights of the elements 2021 (IUPAC Technical
-# Report)", Pure Appl. Chem. 94 (2022), doi:10.1515/pac-2019-0603. Values
-# copied from that page on 2026-11-12, elements 1 to 56 except Tc (no
-# standard atomic weight) and the noble gases, which no buffer contains.
+# https://www.ciaaw.org/abridged-atomic-weights.htm. Copied from that page on
+# 2026-11-12, elements 1 to 56 except Tc (no standard atomic weight) and the
+# noble gases, which no buffer contains.
+#
+# The page heads that table "Abridged Standard Atomic Weights 2024", and what
+# is here is that edition: zirconium reads 91.222, the 2024 revision. This
+# comment used to call the table "Atomic Weights 2021" and cite T. Prohaska
+# et al., "Standard atomic weights of the elements 2021 (IUPAC Technical
+# Report)", Pure Appl. Chem. 94 (2022), doi:10.1515/pac-2019-0603, as its
+# source. That report stands behind the 2021 edition and not behind every
+# value on the page as it now stands, so it is named here as background
+# rather than as the source of these numbers. What these are is a dated copy
+# of CIAAW's own abridged table, which is why the date is in this comment.
 # Only elements in this table can appear in a formula: a symbol outside it is
 # reported as a problem rather than given a weight from somewhere else.
 ATOMIC_WEIGHTS = {
@@ -46,8 +54,11 @@ ATOMIC_WEIGHTS = {
     "Sb": 121.76, "Te": 127.60, "I": 126.90, "Cs": 132.91, "Ba": 137.33,
 }
 ATOMIC_WEIGHTS_SOURCE = (
-    "CIAAW abridged standard atomic weights, based on Atomic Weights 2021 "
-    "(Prohaska et al., Pure Appl. Chem. 2022, doi:10.1515/pac-2019-0603)")
+    "CIAAW abridged standard atomic weights, copied on 2026-11-12 from "
+    "ciaaw.org, where the table is headed Abridged Standard Atomic Weights "
+    "2024. The IUPAC technical report behind the earlier 2021 edition "
+    "(Prohaska et al., Pure Appl. Chem. 2022, doi:10.1515/pac-2019-0603) is "
+    "named for background, not as the source of these values")
 
 MOLAR = {"M": 1.0, "mM": 1e-3, "uM": 1e-6}            # to mol/L
 MASS = {"g/L": 1.0, "mg/mL": 1.0, "ug/mL": 1e-3, "% w/v": 10.0}  # to g/L

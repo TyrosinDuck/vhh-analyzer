@@ -14,9 +14,207 @@ Each release is archived on Zenodo and gets a DOI of its own. The DOI in
 the exact code that produced a result, use the version DOI of the release you
 ran, from its Zenodo record.
 
-## [Unreleased]
+## [1.2.0], 2026-12-04
+
+A release of corrections. An independent audit of commit `864f1ac`, run in
+December 2026 by a reader who had not seen the code being written, went
+through every hard-coded constant against its cited source, every entry of
+`paper/paper.bib` against the registries that could be reached, and every
+concrete claim in `MANUAL.md` against the code beside it, with the deployed
+app driven screen by screen alongside. Most of the numbers held. What did not
+is below, and the pattern is worth naming: with one exception every defect
+was a statement the app made about itself, a verdict, a success message, a
+column heading, a sentence in the manual or in the provenance register, that
+the code underneath no longer supported. Arithmetic is what tests catch.
+Claims are not, which is why nineteen of them now have tests of their own.
+
+Two changes can reach code importing these modules from a notebook, and
+neither is a signature that stopped working. `vhh_core.clean_sequence` now
+raises on a sequence carrying a stop, where it used to strip it and return a
+shorter protein: that is the defect being refused rather than a feature
+withdrawn, and a notebook relying on the old behaviour was getting a wrong
+answer. `cloning.primer_sites` and `cloning.primer_report` no longer carry a
+`tm` key, so reading one raises a `KeyError`. `vhh_core.weakest_windows`
+gained an optional `threshold` argument, which no existing call has to pass.
+MINOR rather than MAJOR on that reading; the signature rule in the header of
+this file would argue for MAJOR, and the argument is recorded here rather
+than settled silently.
+
+### Fixed
+
+- **A sequence the regex anchors cannot read crashed the Clinical context
+  tab.** Generating ten synthetic sequences and opening Developability
+  replaced the page with a traceback, `ValueError: anchor not found`. The
+  tab calls `tnp.profile` once per sequence through `compute.tnp_profile_for`,
+  and `tnp.cdr_lengths` re-annotates whatever arrives without an annotation;
+  the regex scanner raises when a landmark is missing. That is the ordinary
+  case for a synthetic sequence, which is sampled position by position from a
+  frequency matrix and owes no motif anything, and for any non-canonical
+  scaffold on a deployment without ANARCI. `tnp.profile_table` wrapped the
+  call, but the screen does not use it. The lengths now come back as `None`
+  with the reason, and the tab names those sequences instead of showing blank
+  rows. Reported from the app, December 2026.
+
+- **The commonest CDR1 length was reported as "unusually long".** The
+  repertoire comparison read its verdict off the edges of the length bin,
+  `below < 0.05` for short and `below + freq > 0.95` for long, while the
+  percentile shown in the next column was a mid-rank. A bin holding most of
+  the repertoire trips the long test on its upper edge: CDR1 = 8 is 90.5% of
+  the bundled reference, with 5.06% below it and 95.56% at or below it, so the
+  single most ordinary length a VHH can have came back flagged, beside a
+  percentile of 50. CDR2 = 8 did the same, and CDR2 = 7 came back "unusually
+  short" on the 1.6% below it while itself holding 30% of the repertoire.
+  Nearly every canonical VHH submitted since the view existed got at least one
+  wrong verdict. The verdict is now read off the percentile itself, against
+  `repertoire.UNUSUAL_LOW_PERCENTILE` and `UNUSUAL_HIGH_PERCENTILE`, which are
+  registered constants rather than literals, so one number and one rule
+  produce both columns and they cannot contradict each other. Found by an
+  independent audit, December 2026.
+
+- **A stop codon in a protein sequence was stripped in silence.**
+  `vhh_core.clean_sequence` removed every non-letter before checking the
+  alphabet, so a `*` vanished and the residues on either side of it were
+  joined: a frameshifted or truncated read was analysed as a shorter,
+  clean-looking protein, with a molecular weight and a pI and no warning. The
+  manual said a stop was rejected by name, which B, X and Z always were,
+  because they survive the strip. A stop, written `*` or `.`, is now refused
+  by name, with the suggestion of using the Sanger screen instead. The
+  cloning and Sanger paths already refused sequences carrying one, so nothing
+  that worked stops working.
+
+- **"Every position matches the natural repertoire" was shown when nothing
+  had been compared.** The rare-residue view needs IMGT numbering, so it needs
+  ANARCI and HMMER. `repertoire.rarity_table` turns a failure into a row with
+  `compared` 0 and the reason in `note` rather than an exception, which leaves
+  the flagged table empty, which printed the success message. A deployment
+  without HMMER therefore told every user that every framework position
+  checked out. It now says that nothing was compared, and points at the
+  `note` column.
+
+- **The triage table answered at the defaults, whatever the sliders said.**
+  The manual promised that the triage table and the detail tab could never
+  disagree, because one function fills both. `compute.triage_for` passed
+  neither the aggregation settings nor the repertoire ones, so moving the
+  smoothing window, the aggregation threshold, the rarity threshold or the
+  minimum support, or unticking the added liability motifs, moved the tab and
+  left `worst_window`, `n_apr`, `n_unusual` and `liability_score` behind, with
+  the ranks and the Pareto front of the Compare view built on them. All five
+  settings now reach `triage.triage_table`, which gained `agg_window` and
+  `agg_threshold` beside the two it already had, and they are part of the
+  cache key. The five session keys are named once, in
+  `sections.analysis.K_*`, and read back through `detail_settings`, because a
+  key spelled at both ends is two lists of the same thing.
+
+- **`below_threshold` in the weakest-windows table ignored the threshold.**
+  The table sits directly under the slider that moves it, and the column, and
+  the CSV downloaded from it, answered at the module default always.
+  `vhh_core.weakest_windows` takes a `threshold` argument now.
+
+- **The three sidebar settings were not kept across screens.** pH, profile
+  window and annotation method are drawn on the analysis screen alone, so
+  leaving it took the widgets away and Streamlit dropped their entries: a pH
+  set to 6.0 was back at 7.4 on return, while the manual promised that a
+  setting stays as you set it. They go through `shell.kept` now, like every
+  other setting. They were the three the November change missed.
+
+- **The screen still credited the optical phage titre to "Day's relation".**
+  `bench.py` and the manual both say that attribution was never confirmed
+  against a primary source and has been dropped. `sections/phage.py` said
+  "The optical route is Day's relation for filamentous phage" and repeated it
+  in the metric's help, which is the only layer a user reads. The screen now
+  states the formula, says the attribution is not made here and that the
+  constant's provenance is not established, and shows the A320 term the
+  manual's form carries.
+
+- **The gene screen denied the CAI it had just shown.** A caption from the
+  version that shipped no codon usage table outlived it, so the screen
+  reported a CAI with its whole-organism caveat and then closed with "No CAI
+  is reported".
+
+### Removed
+
+- **The melting temperature of a primer.** The cloning screen reported a Tm
+  for each primer that binds, computed by `Bio.SeqUtils.MeltingTemp.Tm_NN`
+  called with the sequence and nothing else, which means Biopython's defaults:
+  25 nM of each strand in 50 mM Na+ with no magnesium, with the
+  nearest-neighbour table of Allawi and SantaLucia 1997. Those are not PCR
+  conditions. The bundled MP57 read 52.1 °C there against about 62.5 °C at
+  250 nM primer and 1.5 mM Mg2+, so the column sat roughly ten degrees under
+  anything a user would set an annealing block to, carried no statement of
+  what it was computed at, and went into the downloaded CSV that way. It was
+  also the one user-facing number of this screen that the provenance register
+  did not cover, because nothing named the conditions behind it.
+
+  Two ways out were honest: take the concentration and the salts as inputs,
+  or stop reporting a temperature the app cannot stand behind. The second was
+  chosen. Comparing two oligos with each other is what the column was used
+  for, and `gc_percent`, which `cloning.primer_sites` already computed, does
+  that without a buffer to assume; it takes the Tm's place in the table and
+  in the CSV. A real annealing temperature belongs to a calculator the user
+  can give their own conditions to.
+
+  In code: `cloning.primer_sites` and `cloning.primer_report` no longer carry
+  a `tm` key, and `primer_report` carries `gc_percent` instead. A notebook
+  reading `site["tm"]` from either will raise a `KeyError`; nothing else in
+  the app read it.
 
 ### Changed
+
+- **Six developability thresholds, two percentiles and the primer Tm
+  conditions became named constants, and entered the provenance register.**
+  `provenance.scan_module` reads module-level assignments and default
+  arguments; the six cuts of `vhh_core.stability_flags` were literals inside
+  the `if` that fires on each of them, so six numbers a user reads as warnings
+  were absent from the page that says what the app's numbers rest on. They are
+  `INSTABILITY_FLAG`, `GRAVY_FLAG`, `NET_CHARGE_FLAG`, `PI_NEAR_PH_FLAG`,
+  `CYS_FLAG` and `MET_FLAG` now; one carries a publication, ExPASy's own cut
+  for the instability index, and the register says plainly that the other five
+  are this laboratory's triage cuts. The flag texts are unchanged.
+
+- **The IMGT region boundaries and the Kyte-Doolittle scale are each written
+  down once.** `generator.REGION_BOUNDS` was a second copy of the CDR windows
+  in `vhh_core.IMGT_CDR`, and the provenance register said a test enforced
+  that they agreed. No such test existed. The generator derives them now, from
+  `IMGT_CDR` and a new `vhh_core.IMGT_DOMAIN_END`, and the test the register
+  was promising exists. `specificity._KD` was a second copy of `vhh_core.KD`,
+  tied to it by nothing at all, and is now that object.
+
+- **Figures and citations corrected where the repository could not support
+  them.** The cystine/reduced extinction gap, recomputed over the bundled
+  library: 0.35% to 0.86% for the single-pair sequences, not the 0.5% to 0.9%
+  claimed, 1.32% for hen lysozyme and 6.17% for human serum albumin, which is
+  the largest gap in the library but not its most cysteine-rich sequence, that
+  being mouse serum albumin. The atomic weights are a dated copy of CIAAW's
+  abridged table as it stands, headed there "Abridged Standard Atomic Weights
+  2024", and the 2021 IUPAC technical report is named as background rather
+  than as their source, zirconium at 91.222 being the later revision. The
+  disulfide reference length in a comment in `structure.py` is 2.02 Å, the
+  Engh and Huber value; 2.05 was in no table consulted, and the 2.5 Å cut-off
+  is unaffected either way. The optical and empirical phage titres differ by a
+  factor of 276, worked out from the three constants, where the manual said
+  275 and the screen said 276. The manual counted nine sections, and there are
+  ten; four tabs in a family, and Developability has five; seven triage column
+  groups, and there are eight. The data-handling section named the alignment
+  as the only step that writes a temporary file, where six builders do, all
+  of them into a directory destroyed in the block that creates it.
+
+- **The claim that every generated sequence annotates cleanly is gone.**
+  Measured over 500 synthetic sequences from five seeds on the bundled matrix:
+  the regex annotator fails on 37% of them, naming the anchor it could not
+  find, and the masses run from 12.3 to 15.7 kDa with 40% between 13.5 and 14,
+  where the manual promised all of them annotate, score 4/4 on the hallmarks
+  and weigh 13.5 to 14 kDa. That is the generator working as designed: the
+  matrix is a per-position distribution with no notion of a motif. ANARCI is
+  the annotator to use on a generated set, and no acceptance figure is quoted
+  for it, because none was measured.
+
+- **The bundled GIII primer says which strand it is.** It is stored as the
+  reverse complement of the oligo Pardon et al. publish. Harmless to the app,
+  which tries every primer both ways, and a trap for anyone ordering from the
+  file. `data/primers.csv` gains a `source` column: Pardon et al. 2014 for
+  MP57 and GIII, and, for FP and RP, a statement that this repository does not
+  trace them to a primary source.
+
 
 - **The manual opens on the whole manual, in one page.** It opened on its
   first section, with the whole page as the last choice of the selector,

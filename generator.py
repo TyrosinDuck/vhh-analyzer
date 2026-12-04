@@ -41,14 +41,33 @@ __all__ = [
     "generate", "generate_many", "matrix_report", "__version__",
 ]
 
-__version__ = "2026.11.17a"
+__version__ = "2026.12.04a"
 
 AA = list("ACDEFGHIKLMNPQRSTVWY")
 
-# IMGT region boundaries, the same definition the rest of the app uses
-REGION_BOUNDS = [("FR1", 1, 26), ("CDR1", 27, 38), ("FR2", 39, 55),
-                 ("CDR2", 56, 65), ("FR3", 66, 104), ("CDR3", 105, 117),
-                 ("FR4", 118, 128)]
+
+def _region_bounds() -> list[tuple[str, int, int]]:
+    """IMGT region boundaries, derived from `vhh_core.IMGT_CDR`.
+
+    These seven triples were written out here until 2026-12-04, a second copy
+    of the three CDR windows `vhh_core` already carries. They agreed, and the
+    provenance register said that a test enforced it; no such test existed,
+    so the two were free to drift apart in silence. The frameworks are
+    whatever the CDRs leave, over a domain running to
+    `vhh_core.IMGT_DOMAIN_END`.
+    """
+    cdrs = sorted(vc.IMGT_CDR.items(), key=lambda kv: kv[1][0])
+    out: list[tuple[str, int, int]] = []
+    cursor, fr = 1, 1
+    for name, (start, end) in cdrs:
+        out.append((f"FR{fr}", cursor, start - 1))
+        out.append((name, start, end))
+        cursor, fr = end + 1, fr + 1
+    out.append((f"FR{fr}", cursor, vc.IMGT_DOMAIN_END))
+    return out
+
+
+REGION_BOUNDS = _region_bounds()
 
 DATA_DIR = Path(__file__).parent / "data"
 MATRIX_FILE = DATA_DIR / "vhh_position_freq.csv"

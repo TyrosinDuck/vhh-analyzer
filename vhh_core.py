@@ -62,7 +62,7 @@ __all__ = [
 
 # Bumped whenever the public API changes, so app.py can tell the user that a
 # module is out of date instead of crashing on a missing attribute.
-__version__ = "2026.11.24a"
+__version__ = "2026.12.04a"
 
 # --------------------------------------------------------------------------- #
 # Configuration
@@ -105,7 +105,21 @@ def clean_sequence(seq: str) -> str:
 
     Strips whitespace, digits and gap characters, upper-cases the result and
     rejects any residue outside the 20 standard amino acids.
+
+    A stop, written ``*`` or ``.``, is rejected by name rather than stripped.
+    Until 2026-12-04 the strip ran first and took the stop with it, so a
+    translated read carrying one came through as a shorter protein with the
+    two halves joined and nothing said: exactly the frameshifted or truncated
+    read the check exists to catch. B, X and Z were rejected correctly
+    throughout, because they survive the strip and fail the alphabet test.
     """
+    stops = sorted({c for c in seq if c in "*."})
+    if stops:
+        raise ValueError(
+            f"Stop codon ({', '.join(stops)}) in the sequence, this is a "
+            "translated read that does not run to its end. Trim it, or send "
+            "the read through the Sanger screen instead"
+        )
     s = re.sub(r"[^A-Za-z]", "", seq).upper()
     if not s:
         raise ValueError("Empty sequence")
@@ -598,21 +612,42 @@ def lysine_sites(seq: str, annotation: dict | None = None) -> pd.DataFrame:
         })
     return pd.DataFrame(rows)
 
+# The six thresholds `stability_flags` fires on. They were literals inside
+# the expressions below until 2026-12-04, which put them out of reach of
+# `provenance.scan_module`: it reads module-level assignments and default
+# arguments, so six numbers that raise a warning on the analysis screen were
+# absent from a register that says what every number in the app rests on.
+# Naming them does not make them sourced. Only the first is: ExPASy's
+# ProtParam documentation says a value above 40 predicts an unstable protein,
+# citing Guruprasad et al. 1990. The other five are this laboratory's triage
+# cuts, round numbers chosen to catch the obvious case, and the register says
+# so rather than implying a publication behind them.
+INSTABILITY_FLAG = 40.0        # Guruprasad et al. 1990, via ExPASy ProtParam
+GRAVY_FLAG = -0.2              # convention
+NET_CHARGE_FLAG = 2.0          # convention
+PI_NEAR_PH_FLAG = 1.0          # convention, in pH units
+CYS_FLAG = 2                   # above the one canonical VHH pair
+MET_FLAG = 3                   # convention
+
+
 def stability_flags(row: dict | pd.Series, ph: float | None = None) -> list[str]:
     """Rule-based developability warnings. Thresholds are deliberately simple, treat them as triage, not as a verdict."""
     ph = DEFAULTS["ph"] if ph is None else ph
     flags = []
-    if row["instability_index"] >= 40:
-        flags.append("Instability index ≥ 40, predicted unstable in vitro")
-    if row["gravy"] > -0.2:
-        flags.append("GRAVY > −0.2, relatively hydrophobic, aggregation-prone")
-    if abs(row["net_charge"]) < 2:
-        flags.append(f"|net charge| < 2 at pH {ph}, low colloidal stability")
-    if abs(row["pI"] - ph) < 1:
+    if row["instability_index"] >= INSTABILITY_FLAG:
+        flags.append(f"Instability index ≥ {INSTABILITY_FLAG:.0f}, "
+                     "predicted unstable in vitro")
+    if row["gravy"] > GRAVY_FLAG:
+        flags.append(f"GRAVY > −{abs(GRAVY_FLAG)}, relatively hydrophobic, "
+                     "aggregation-prone")
+    if abs(row["net_charge"]) < NET_CHARGE_FLAG:
+        flags.append(f"|net charge| < {NET_CHARGE_FLAG:.0f} at pH {ph}, "
+                     "low colloidal stability")
+    if abs(row["pI"] - ph) < PI_NEAR_PH_FLAG:
         flags.append("Theoretical pI close to the working pH, risk of precipitation")
-    if row["n_Cys"] > 2:
+    if row["n_Cys"] > CYS_FLAG:
         flags.append(f"{row['n_Cys']} cysteines, possible unpaired or extra disulfide")
-    if row["n_Met"] >= 3:
+    if row["n_Met"] >= MET_FLAG:
         flags.append(f"{row['n_Met']} methionines, oxidation liability")
     return flags
 
@@ -674,6 +709,14 @@ def annotate_regex(seq: str) -> dict:
 
 
 IMGT_CDR = {"CDR1": (27, 38), "CDR2": (56, 65), "CDR3": (105, 117)}
+
+# The last IMGT position of the domain this app works over. IMGT defines
+# FR4-IMGT as running to 129; a rearranged VHH ends at 128 in the numbering
+# ANARCI returns for the constructs seen here, and the generator builds its
+# FR4 over that range. Named here so the generator can derive its region
+# table from `IMGT_CDR` and this, rather than writing the boundaries out a
+# second time.
+IMGT_DOMAIN_END = 128
 
 
 def anarci_available() -> bool:
@@ -2257,13 +2300,21 @@ def aggregation_summary(profile: pd.DataFrame, regions: pd.DataFrame) -> dict:
 
 def weakest_windows(profile: pd.DataFrame, annotation: dict | None = None,
                     n: int = 3,
-                    width: int = WEAKEST_WINDOW_WIDTH) -> pd.DataFrame:
+                    width: int = WEAKEST_WINDOW_WIDTH,
+                    threshold: float = APR_THRESHOLD) -> pd.DataFrame:
     """The ``n`` lowest-scoring windows, whether or not they cross the threshold.
 
     A well-behaved VHH often has no region below the threshold at all, which
     would leave the table empty and tell you nothing. These are its weakest
     spots regardless, which is what you actually want to compare between
     candidates.
+
+    ``threshold`` is what the ``below_threshold`` column is read against. It
+    is a parameter because the screen that shows this table shows it beside a
+    slider that moves the threshold: until 2026-12-04 the column was filled
+    from the module constant whatever the slider said, so moving it changed
+    the regions above and left this column, and the CSV downloaded from it,
+    answering a question nobody had asked.
     """
     if not len(profile):
         return pd.DataFrame()
@@ -2288,7 +2339,7 @@ def weakest_windows(profile: pd.DataFrame, annotation: dict | None = None,
             "region": "/".join(regions),
             "in_CDR": any(x.startswith("CDR") for x in regions),
             "score": round(float(scores[centre]), 3),
-            "below_threshold": bool(scores[centre] < APR_THRESHOLD),
+            "below_threshold": bool(scores[centre] < threshold),
         })
     return pd.DataFrame(rows)
 

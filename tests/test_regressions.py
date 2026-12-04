@@ -1627,3 +1627,497 @@ def test_the_trailer_cannot_report_a_domain_as_a_linker():
     assert cl.MAX_TRAILER_AA == 60
     source = (ROOT / "cloning.py").read_text(encoding="utf-8")
     assert "if len(aa) > MAX_TRAILER_AA:" in source
+
+
+# --------------------------------------------------------------------------- #
+# The third independent audit, December 2026, on commit 864f1ac. Five of these
+# were numbers or verdicts the app showed a user and could not defend; the
+# rest were a claim in the manual or the provenance register that the code
+# beside it did not support.
+# --------------------------------------------------------------------------- #
+
+def test_the_modal_cdr_length_is_not_called_unusual():
+    """The commonest CDR1 length came back "unusually long".
+
+    The verdict was read off the edges of the length bin, `below < 0.05` for
+    short and `below + freq > 0.95` for long, while the percentile shown
+    beside it was a mid-rank. A bin holding most of the repertoire trips the
+    long test on its upper edge: CDR1 = 8 is 90.5% of the reference, has
+    5.06% below it and 95.56% at or below it, so the single most ordinary
+    length a VHH can have was flagged next to a percentile of 50.
+    """
+    counts = rp._meta()["cdr_length_counts"]
+    rows = []
+    for region, ref in counts.items():
+        total = sum(ref.values()) or 1
+        for length, n in ref.items():
+            rows.append({"region": region, "length": int(length),
+                         "reference_frequency": n / total,
+                         "submitted_frequency": 0.0, "submitted_count": 0})
+    distribution = pd.DataFrame(rows)
+
+    modes = {region: int(block.loc[block["reference_frequency"].idxmax(),
+                                   "length"])
+             for region, block in distribution.groupby("region")}
+    per_seq = pd.DataFrame([{"name": "modal", **modes}])
+    context = rp.cdr_length_context(per_seq, distribution)
+
+    assert len(context) == 3
+    assert set(context["verdict"]) == {"typical"}, \
+        f"the modal length of a region is not unusual: {context.to_dict('records')}"
+
+
+def test_the_cdr_length_verdict_cannot_contradict_its_own_percentile():
+    """Two rules for one statement is one rule too many.
+
+    The verdict and the percentile were computed from different quantities,
+    so a row could say "unusually long" at the 50th percentile. They are one
+    number now, read against `UNUSUAL_LOW_PERCENTILE` and
+    `UNUSUAL_HIGH_PERCENTILE`.
+    """
+    counts = rp._meta()["cdr_length_counts"]
+    rows = []
+    for region, ref in counts.items():
+        total = sum(ref.values()) or 1
+        for length, n in ref.items():
+            rows.append({"region": region, "length": int(length),
+                         "reference_frequency": n / total,
+                         "submitted_frequency": 0.0, "submitted_count": 0})
+    distribution = pd.DataFrame(rows)
+
+    # Every length the reference knows about, not a sampled few.
+    lengths = {region: sorted(block["length"])
+               for region, block in distribution.groupby("region")}
+    per_seq = pd.DataFrame([
+        {"name": f"L{i}",
+         **{region: (values[i] if i < len(values) else values[-1])
+            for region, values in lengths.items()}}
+        for i in range(max(len(v) for v in lengths.values()))])
+    context = rp.cdr_length_context(per_seq, distribution)
+
+    for row in context.to_dict("records"):
+        if row["verdict"] == "unusually short":
+            assert row["percentile"] < rp.UNUSUAL_LOW_PERCENTILE, row
+        elif row["verdict"] == "unusually long":
+            assert row["percentile"] > rp.UNUSUAL_HIGH_PERCENTILE, row
+        else:
+            assert (rp.UNUSUAL_LOW_PERCENTILE <= row["percentile"]
+                    <= rp.UNUSUAL_HIGH_PERCENTILE), row
+
+
+def test_a_stop_codon_is_rejected_by_name_and_not_stripped():
+    """`clean_sequence` stripped every non-letter before checking the alphabet.
+
+    So a `*` vanished and the residues on either side of it were joined: a
+    frameshifted or truncated read came through as a shorter, clean-looking
+    protein, silently. The manual said a stop was rejected by name. B, X and
+    Z always were, because they survive the strip.
+    """
+    good = ("QVQLQESGGGLVQAGGSLRLSCAASGSIFSINTMGWYRQAPGKQRELVAAIHSGGSTNYAN"
+            "SVKGRFTISRDNAANTVYLQMNSLKPEDTAVYYCNVKDYGAVLYEYDYWGQGTQVTVSS")
+    assert vc.clean_sequence(good) == good
+
+    for stop in ("*", "."):
+        with pytest.raises(ValueError, match="Stop codon"):
+            vc.clean_sequence(good[:40] + stop + good[40:])
+        with pytest.raises(ValueError, match="Stop codon"):
+            vc.clean_sequence(good + stop)
+
+    # What it must keep stripping, and what it must keep rejecting by name.
+    assert vc.clean_sequence(" qv ql\n12QE-SG ") == "QVQLQESG"
+    for bad in ("X", "B", "Z"):
+        with pytest.raises(ValueError, match="Non-standard residue"):
+            vc.clean_sequence(good[:40] + bad + good[40:])
+
+
+def test_the_weakest_windows_table_reads_the_threshold_it_is_shown_beside():
+    """`below_threshold` was filled from the module constant, always.
+
+    The table sits under the slider that moves the aggregation threshold, so
+    moving it changed the regions above and left this column, and the CSV
+    downloaded from it, answering at -0.3 whatever the screen said.
+    """
+    seq = ("QVQLQESGGGLVQAGGSLRLSCAASGSIFSINTMGWYRQAPGKQRELVAAIHSGGSTNYAN"
+           "SVKGRFTISRDNAANTVYLQMNSLKPEDTAVYYCNVKDYGAVLYEYDYWGQGTQVTVSS")
+    profile = vc.aggregation_profile(seq)
+    ann = vc.annotate_regex(seq)
+
+    at_default = vc.weakest_windows(profile, ann)
+    assert not at_default["below_threshold"].any()
+    # A threshold above every window makes all of them "below" it.
+    generous = vc.weakest_windows(profile, ann, threshold=5.0)
+    assert generous["below_threshold"].all()
+    strict = vc.weakest_windows(profile, ann, threshold=-5.0)
+    assert not strict["below_threshold"].any()
+    # And the windows themselves do not move: only the verdict column does.
+    assert list(generous["centre"]) == list(at_default["centre"])
+
+
+def test_the_triage_table_answers_at_the_settings_the_tabs_show():
+    """It recomputed four columns at the module defaults, whatever the sliders said.
+
+    The manual promised the triage table and the detail tab could never
+    disagree. `compute.triage_for` passed neither the aggregation settings nor
+    the repertoire ones, so moving any of them moved the tab and left the
+    table, and the Compare ranks built on it, behind.
+    """
+    seq = ("QVQLQESGGGLVQAGGSLRLSCAASGSIFSINTMGWYRQAPGKQRELVAAIHSGGSTNYAN"
+           "SVKGRFTISRDNAANTVYLQMNSLKPEDTAVYYCNVKDYGAVLYEYDYWGQGTQVTVSS")
+    seqs = {"Nb80": seq}
+    anns = {"Nb80": vc.annotate_regex(seq)}
+
+    default = tg.triage_table(seqs, anns)
+    moved = tg.triage_table(seqs, anns, agg_window=15, agg_threshold=0.2)
+    assert default["n_apr"].iloc[0] != moved["n_apr"].iloc[0]
+
+    # What the screen passes has to reach the table: the same settings give
+    # the same answer as the detail tab computes for itself.
+    profile = vc.aggregation_profile(seq, window=15)
+    regions = vc.aggregation_regions(profile, anns["Nb80"], threshold=0.2)
+    summary = vc.aggregation_summary(profile, regions)
+    assert moved["n_apr"].iloc[0] == summary["n_regions"]
+    assert moved["worst_window"].iloc[0] == summary["min_score"]
+
+
+def test_the_screen_and_the_triage_table_name_one_set_of_setting_keys():
+    """A key spelled twice is two lists of the same thing.
+
+    `detail_settings` reads what the widgets wrote, so the key each widget is
+    given and the key the reader looks up have to be the same string. They
+    are now one constant each, used at both ends; this test fails if a widget
+    goes back to a literal.
+    """
+    source = (ROOT / "sections" / "analysis.py").read_text(encoding="utf-8")
+    for key in ("agg_window", "agg_threshold", "rare_threshold",
+                "rare_min_support", "dev_added_motifs"):
+        assert f'kept("{key}"' not in source, \
+            f"{key} is spelled as a literal at its widget again"
+    for name in ("K_AGG_WINDOW", "K_AGG_THRESHOLD", "K_RARE_THRESHOLD",
+                 "K_RARE_MIN_SUPPORT", "K_ADDED_MOTIFS"):
+        assert f"kept({name}" in source
+
+
+def test_nothing_is_called_a_match_to_the_repertoire_when_nothing_was_compared():
+    """A server without HMMER got a clean bill of health it had not earned.
+
+    `rarity_table` turns a failure per sequence into a row with `compared` 0
+    and the reason in `note`, which leaves `flagged` empty, which printed
+    "every position matches the natural repertoire".
+    """
+    # The shape the screen reads: a failure is a row, not an exception.
+    summary, flagged = rp.rarity_table({"nonsense": "QVQ"})
+    assert len(summary) == 1 and not len(flagged)
+    assert int(summary["compared"].iloc[0]) == 0
+    assert summary["note"].iloc[0]
+
+    source = (ROOT / "sections" / "analysis.py").read_text(encoding="utf-8")
+    assert 'compared = (summary["compared"].sum()' in source
+    assert "if compared:" in source
+    assert "Nothing was compared, so nothing is flagged" in source
+
+
+def test_the_region_boundaries_are_written_down_once():
+    """`generator.REGION_BOUNDS` was a second copy of `vhh_core.IMGT_CDR`.
+
+    The provenance register said a test enforced that the two agreed. No such
+    test existed, so they were free to drift apart in silence. The generator
+    derives them now, and this test is what the register was promising.
+    """
+    import generator as gn
+
+    assert gn.REGION_BOUNDS == [("FR1", 1, 26), ("CDR1", 27, 38),
+                                ("FR2", 39, 55), ("CDR2", 56, 65),
+                                ("FR3", 66, 104), ("CDR3", 105, 117),
+                                ("FR4", 118, 128)]
+    for name, (start, end) in vc.IMGT_CDR.items():
+        assert (name, start, end) in gn.REGION_BOUNDS
+    assert gn.REGION_BOUNDS[-1][2] == vc.IMGT_DOMAIN_END
+
+    # Derived, not copied: move the source and the table moves with it.
+    original = dict(vc.IMGT_CDR)
+    try:
+        vc.IMGT_CDR["CDR3"] = (105, 119)
+        assert ("CDR3", 105, 119) in gn._region_bounds()
+        assert ("FR4", 120, vc.IMGT_DOMAIN_END) in gn._region_bounds()
+    finally:
+        vc.IMGT_CDR.clear()
+        vc.IMGT_CDR.update(original)
+    assert gn._region_bounds() == gn.REGION_BOUNDS
+
+
+def test_the_hydropathy_scale_is_written_down_once():
+    """`specificity` carried its own copy of the twenty Kyte-Doolittle values.
+
+    They agreed with `vhh_core.KD`, and nothing but that coincidence kept
+    them agreeing: no import tied them and the register knows only one of
+    them.
+    """
+    assert sp._KD is vc.KD
+    source = (ROOT / "specificity.py").read_text(encoding="utf-8")
+    assert '"A": 1.8' not in source
+
+
+def test_every_developability_threshold_is_visible_to_the_register():
+    """Six cuts sat as literals inside the expressions that fire on them.
+
+    `provenance.scan_module` reads module-level assignments and default
+    arguments, so six numbers that raise a warning on the analysis screen
+    were absent from the screen that says what the app's numbers rest on.
+    """
+    registered = {f"{e.where[0]}.{e.where[1]}" for e in pv.entries()}
+    for name in ("INSTABILITY_FLAG", "GRAVY_FLAG", "NET_CHARGE_FLAG",
+                 "PI_NEAR_PH_FLAG", "CYS_FLAG", "MET_FLAG"):
+        assert f"vhh_core.{name}" in registered
+        assert hasattr(vc, name)
+    assert "repertoire.UNUSUAL_LOW_PERCENTILE" in registered
+    assert "repertoire.UNUSUAL_HIGH_PERCENTILE" in registered
+
+    # And they are the numbers the flags actually fire on.
+    source = (ROOT / "vhh_core.py").read_text(encoding="utf-8")
+    assert "row[\"instability_index\"] >= INSTABILITY_FLAG" in source
+    assert "row[\"gravy\"] > GRAVY_FLAG" in source
+    assert "abs(row[\"net_charge\"]) < NET_CHARGE_FLAG" in source
+    assert "abs(row[\"pI\"] - ph) < PI_NEAR_PH_FLAG" in source
+    assert "row[\"n_Cys\"] > CYS_FLAG" in source
+    assert "row[\"n_Met\"] >= MET_FLAG" in source
+
+
+def test_the_screen_does_not_credit_the_optical_titre_to_anyone():
+    """The attribution was dropped in `bench.py` and the manual, not on screen.
+
+    `sections/phage.py` still told the user the optical route "is Day's
+    relation for filamentous phage", and the metric's own help repeated it,
+    which is the only layer a user reads.
+    """
+    screen = (ROOT / "sections" / "phage.py").read_text(encoding="utf-8")
+    assert "is Day's relation" not in screen
+    assert "Day's relation, from the genome length" not in screen
+    assert "has not\nbeen confirmed against any primary source" in screen
+    assert "no confirmed primary source" in screen
+
+
+def test_the_gene_screen_does_not_deny_the_cai_it_reports():
+    """A caption from the version that shipped no codon table outlived it.
+
+    The screen reports a CAI, with its whole-organism caveat where the number
+    is, and then closed with "No CAI is reported".
+    """
+    screen = (ROOT / "sections" / "genes.py").read_text(encoding="utf-8")
+    assert "No CAI is reported" not in screen
+    assert "CAI" in screen
+
+
+def test_the_manual_counts_the_sections_that_exist():
+    """It said nine; there are ten, and its own table listed all ten."""
+    import shell as sh
+
+    words = {8: "eight", 9: "nine", 10: "ten", 11: "eleven", 12: "twelve"}
+    count = len(sh.SECTIONS)
+    manual = (ROOT / "MANUAL.md").read_text(encoding="utf-8")
+    assert count in words, f"{count} sections, and this test cannot spell that"
+    assert f"home page with {words[count]} sections" in manual
+    assert f"the same {words[count]} entries" in manual
+    for number, word in words.items():
+        if number != count:
+            assert f"home page with {word} sections" not in manual
+
+
+def test_the_manual_does_not_claim_one_temporary_file():
+    """Six builders write to a temporary directory, not just the alignment.
+
+    All of them are torn down in the block that creates them and nothing
+    outlives the request, which is what the section is really saying; naming
+    the alignment as the only exception was narrower than the code.
+    """
+    manual = (ROOT / "MANUAL.md").read_text(encoding="utf-8")
+    assert "the\none\nexception is the alignment step" not in manual
+    assert "Nothing is written to\npersistent storage" in manual
+    assert "destroyed in the same block that creates it" in manual
+
+
+def test_the_cystine_gap_figures_are_the_ones_the_library_gives():
+    """The manual's lower bound was 0.5%; no single-pair sequence reaches it.
+
+    And the screen called human serum albumin the most cysteine-rich sequence
+    in the library, which is mouse serum albumin, at 36 cysteines to its 35.
+    """
+    from Bio.SeqUtils.ProtParam import ProteinAnalysis
+
+    table, _problems = lib.load_library(ROOT / "data" / "library.csv")
+    one_pair, by_name = [], {}
+    for row in table.to_dict("records"):
+        protein = (row.get("protein") or "").strip().upper()
+        if not protein:
+            continue
+        reduced, cystine = ProteinAnalysis(protein).molar_extinction_coefficient()
+        if not cystine:
+            continue
+        gap = 100 * (cystine - reduced) / cystine
+        by_name[row["name"]] = (gap, protein.count("C"))
+        if protein.count("C") == 2:
+            one_pair.append(gap)
+
+    assert f"{min(one_pair):.2f}%" == "0.35%"
+    assert f"{max(one_pair):.2f}%" == "0.86%"
+    assert f"{by_name['serum-albumin-human'][0]:.2f}%" == "6.17%"
+    richest = max(by_name.items(), key=lambda kv: kv[1][1])[0]
+    assert richest == "serum-albumin-mouse"
+
+    manual = (ROOT / "MANUAL.md").read_text(encoding="utf-8")
+    assert "0.35% to 0.86%" in manual and "6.17%" in manual
+    assert "0.5% to 0.9%\nfor the single-disulfide VHHs" not in manual
+    screen = (ROOT / "sections" / "bench.py").read_text(encoding="utf-8")
+    assert "0.35% to" in screen
+    assert "most cysteine-rich sequence in this app's own library" not in screen
+
+
+def test_no_melting_temperature_is_reported_for_a_primer():
+    """It was computed at Biopython's defaults and labelled only "Tm (°C)".
+
+    25 nM of each strand in 50 mM Na+ with no magnesium are not PCR
+    conditions: the bundled MP57 reads 52.1 C there and about 62.5 C at
+    250 nM primer and 1.5 mM Mg2+, so the column sat ten degrees under
+    anything a user would set an annealing block to, and went into the
+    downloaded CSV that way. It was also the one user-facing number of the
+    cloning screen that the provenance register did not cover. The column was
+    removed in December 2026 rather than given invented conditions: GC needs
+    no buffer and is what comparing two oligos actually used it for.
+    """
+    import cloning as cl
+
+    assert not hasattr(cl, "TM_CONDITIONS")
+    assert not hasattr(cl, "TM_METHOD")
+
+    source = (ROOT / "cloning.py").read_text(encoding="utf-8")
+    # The prose explaining why still names them; no code imports or calls them.
+    assert "import MeltingTemp" not in source
+    assert "Tm_NN(" not in source
+
+    screen = (ROOT / "sections" / "cloning.py").read_text(encoding="utf-8")
+    assert "Tm (°C)" not in screen
+    assert "No melting temperature here" in screen
+
+    # Neither the table nor the CSV behind it carries one any more, and the
+    # column that replaced it is there.
+    plasmids = cl.list_bundled_plasmids()
+    assert plasmids
+    plasmid = cl.load_plasmid(next(iter(plasmids.values())))
+    report = cl.primer_report(plasmid, cl.load_primers())
+    assert "tm" not in report.columns
+    assert "gc_percent" in report.columns
+    binding = report[report["binds"]]
+    assert len(binding)
+    assert binding["gc_percent"].notna().all()
+
+
+def test_the_bundled_giii_primer_says_which_strand_it_is():
+    """It is the reverse complement of the oligo Pardon et al. publish.
+
+    Harmless to the app, which tries every primer both ways, and a trap for
+    anyone ordering from the file: the CSV had no source column and the note
+    said only "see orientation note".
+    """
+    import cloning as cl
+    from Bio.Seq import Seq
+
+    primers = cl.load_primers()
+    assert "source" in primers.columns
+    row = primers[primers["name"] == "GIII"].iloc[0]
+    assert str(Seq(row["sequence"]).reverse_complement()) == "CCACAGACAGCCCTCATAG"
+    assert "reverse complement of the published oligo" in row["note"]
+    assert "CCACAGACAGCCCTCATAG" in row["note"]
+    assert "Pardon" in row["source"]
+    # MP57 is stored as published, and says so.
+    mp57 = primers[primers["name"] == "MP57"].iloc[0]
+    assert mp57["sequence"] == "TTATGCTTCCGGCTCGTATG"
+    assert "as published" in mp57["note"]
+
+
+def test_the_manual_does_not_promise_every_generated_sequence_annotates():
+    """It said all of them annotate cleanly and score 4/4 on the hallmarks.
+
+    The matrix is a per-position distribution with no notion of a motif, so
+    sampling it independently per position breaks the anchors the regex
+    scanner looks for. Measured over 500 sequences, five seeds: 37% fail, and
+    the masses run from 12.3 to 15.7 kDa rather than 13.5 to 14.
+    """
+    import generator as gn
+
+    rows = gn.generate_many(60, seed=0).to_dict("records")
+    failures = 0
+    for row in rows:
+        try:
+            vc.annotate_regex(row["sequence"])
+        except Exception:
+            failures += 1
+    assert failures, \
+        "no generated sequence failed the regex annotator; re-measure the " \
+        "figures quoted in MANUAL.md section 3.1b before relaxing this"
+
+    manual = (ROOT / "MANUAL.md").read_text(encoding="utf-8")
+    assert "every generated sequence annotates cleanly" not in manual
+    assert "the **regex** annotator fails on 37% of them" in manual
+    assert "has not been measured for this" in manual
+
+
+def test_a_sequence_the_anchors_cannot_read_does_not_crash_the_clinical_tab(
+        monkeypatch):
+    """It raised out of the screen and replaced the page with a traceback.
+
+    `tnp.cdr_lengths` re-annotates when the caller passes nothing, and the
+    regex scanner raises when a landmark is missing. That is the normal case
+    for a synthetic sequence, which is sampled position by position and owes
+    no motif anything, and for any non-canonical scaffold on a deployment
+    without ANARCI. `tnp.profile_table` wrapped the call, but the screen does
+    not use it: it calls `compute.tnp_profile_for` per sequence. Reported from
+    the app, December 2026, by generating ten sequences and opening
+    Developability.
+
+    Two halves, because the first version of this test only passed where
+    ANARCI was missing: it took the regex scanner failing to mean that
+    nothing could annotate the sequence, which is false on a machine with
+    HMMER installed, where ANARCI numbers it and the row is ordinary. What
+    has to hold everywhere is that profiling a generated sequence never
+    raises, and that when no annotator can read one, the row says so instead
+    of the call blowing up.
+    """
+    import generator as gn
+    import tnp
+
+    rows = gn.generate_many(30, seed=1).to_dict("records")
+    unreadable = None
+    for row in rows:
+        try:
+            vc.annotate_regex(row["sequence"])
+        except Exception:
+            unreadable = row
+            break
+    assert unreadable is not None, \
+        "no generated sequence defeats the regex anchors at this seed"
+
+    # Whatever this machine has installed, the screen's call must come back.
+    for row in rows[:10]:
+        profile = tnp.profile(row["name"], row["sequence"])
+        assert profile["name"] == row["name"]
+
+    # And with nothing able to annotate, which is what a deployment without
+    # ANARCI does to the sequence found above, no lengths and a reason.
+    def _cannot_annotate(seq):
+        raise ValueError("anchor not found: FR4 motif WGxGTxVTVSS")
+
+    monkeypatch.setattr(tnp.vc, "annotate", _cannot_annotate)
+    profile = tnp.profile(unreadable["name"], unreadable["sequence"])
+    assert profile["error"] == "anchor not found: FR4 motif WGxGTxVTVSS"
+    assert profile["method"] == "unavailable"
+    assert profile["scheme_ok"] is False
+    for key in ("cdr1_length", "cdr2_length", "cdr3_length",
+                "total_cdr_length"):
+        assert profile[key] is None
+    # No flag is invented from the missing lengths.
+    assert profile["n_flagged_metrics"] == 0
+    assert profile["worst"] is None
+
+    # And the screen names them rather than showing blank rows.
+    screen = (ROOT / "sections" / "analysis.py").read_text(encoding="utf-8")
+    assert 'unmeasured = [row["name"] for row in rows if row.get("error")]' in screen
+    assert "the CDRs could not be" in screen

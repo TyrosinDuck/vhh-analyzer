@@ -46,7 +46,7 @@ from __future__ import annotations
 import dataclasses
 import importlib
 
-__version__ = "2026.11.23a"
+__version__ = "2026.12.04b"
 
 __all__ = [
     "BASES", "Constant", "NOT_SCIENTIFIC", "UNCLASSIFIED", "entries", "resolve", "value_text",
@@ -589,6 +589,139 @@ _REGISTRY = (
                "shape that five sequences cannot support. Nothing computes "
                "with it.",
         used_for="Repertoire: how the CDR length comparison is drawn.",
+    ),
+    Constant(
+        key="unusual_cdr_length_percentiles",
+        label="Percentiles outside which a CDR length is called unusual",
+        where=("repertoire", "UNUSUAL_LOW_PERCENTILE"),
+        unit="percentile of the reference length distribution",
+        basis="convention",
+        source="The conventional 5 and 95, read against the percentile the "
+               "table reports, which is a mid-rank: the reference shorter "
+               "than this length, plus half of the reference at it. The "
+               "mid-rank is not decoration. A length is a bin, and until "
+               "2026-12-04 the verdict was read off the bin edges instead, "
+               "which made the modal CDR1 length, 90.5 per cent of the whole "
+               "reference, come out as unusually long beside a percentile of "
+               "50. One number and one rule now, so the verdict cannot "
+               "contradict the percentile next to it.",
+        used_for="Repertoire: the verdict column of the CDR length table.",
+    ),
+    Constant(
+        key="unusual_cdr_length_percentile_high",
+        label="Percentile above which a CDR length is called unusually long",
+        where=("repertoire", "UNUSUAL_HIGH_PERCENTILE"),
+        unit="percentile of the reference length distribution",
+        basis="convention",
+        source="The upper end of the pair above, registered separately "
+               "because this register names one constant at a time. Read "
+               "against the same mid-rank percentile.",
+        used_for="Repertoire: the verdict column of the CDR length table.",
+    ),
+    Constant(
+        key="imgt_domain_end",
+        label="Last IMGT position of the domain the app works over",
+        where=("vhh_core", "IMGT_DOMAIN_END"),
+        unit="IMGT position",
+        basis="convention",
+        source="IMGT defines FR4-IMGT as running to position 129. This app "
+               "works over a domain ending at 128, which is where a "
+               "rearranged VHH ends in the numbering ANARCI returns for the "
+               "constructs seen here, and the difference is a choice rather "
+               "than a reading of the IMGT definition. Named so that the "
+               "generator derives its region table from this and the CDR "
+               "windows instead of writing the boundaries out a second time.",
+        used_for="Synthetic sequence generation: the framework and CDR "
+                 "windows the generator fills.",
+    ),
+    # The six cuts of `vhh_core.stability_flags`, one entry each because this
+    # register names one constant at a time. All six were literals inside the
+    # expressions that fire on them until 2026-12-04, out of reach of the scan
+    # below: six numbers that raise a warning on the analysis screen, absent
+    # from the page that says what the app's numbers rest on. Only the first
+    # has a publication behind it.
+    Constant(
+        key="instability_flag",
+        label="Instability index at or above which a protein is flagged",
+        where=("vhh_core", "INSTABILITY_FLAG"),
+        unit="instability index",
+        basis="published",
+        source="ExPASy's ProtParam documentation states that a value above "
+               "40 predicts that the protein may be unstable, citing "
+               "Guruprasad, Reddy and Pandit (1990). The index itself is "
+               "ProtParam's, computed by Biopython, so this is the cut and "
+               "not the method.",
+        used_for="Sequence analysis: the developability flags on the "
+                 "properties table and in the triage view.",
+    ),
+    Constant(
+        key="gravy_flag",
+        label="GRAVY above which a sequence is called relatively hydrophobic",
+        where=("vhh_core", "GRAVY_FLAG"),
+        unit="mean Kyte-Doolittle hydropathy",
+        basis="convention",
+        source="A triage cut of this laboratory's, not a published "
+               "threshold. GRAVY is the weakest of the properties the app "
+               "reports and the screen says so: a VHH needs a hydrophobic "
+               "core, and a number averaged over the whole chain cannot tell "
+               "a buried core from an exposed patch. The aggregation profile "
+               "beside it is what localises that.",
+        used_for="Sequence analysis: the developability flags on the "
+                 "properties table and in the triage view.",
+    ),
+    Constant(
+        key="net_charge_flag",
+        label="Net charge below which colloidal stability is flagged",
+        where=("vhh_core", "NET_CHARGE_FLAG"),
+        unit="elementary charges, absolute value",
+        basis="convention",
+        source="A triage cut of this laboratory's. A protein with little net "
+               "charge at the working pH has less electrostatic repulsion "
+               "holding it apart in solution; where to put the line is a "
+               "choice, and 2 is a round number rather than a finding.",
+        used_for="Sequence analysis: the developability flags on the "
+                 "properties table and in the triage view.",
+    ),
+    Constant(
+        key="pi_near_ph_flag",
+        label="Distance from the working pH at which the pI is flagged",
+        where=("vhh_core", "PI_NEAR_PH_FLAG"),
+        unit="pH units",
+        basis="convention",
+        source="A triage cut of this laboratory's. A protein buffered near "
+               "its isoelectric point is at its least soluble, which is "
+               "standard, but one pH unit as the width of 'near' is a "
+               "choice. The pI it is read against is theoretical, from "
+               "ProtParam, and the app labels it so.",
+        used_for="Sequence analysis: the developability flags on the "
+                 "properties table and in the triage view.",
+    ),
+    Constant(
+        key="cys_flag",
+        label="Cysteines above which the count is flagged",
+        where=("vhh_core", "CYS_FLAG"),
+        unit="residues",
+        basis="convention",
+        source="Two is the canonical intradomain pair of a VHH, so anything "
+               "above it is an extra cysteine worth noticing. Not a "
+               "liability on its own: a second pair is common in camelid "
+               "VHHs with long CDR3s, and the cysteine view says which "
+               "pairing is canonical.",
+        used_for="Sequence analysis: the developability flags on the "
+                 "properties table and in the triage view.",
+    ),
+    Constant(
+        key="met_flag",
+        label="Methionines at or above which oxidation is flagged",
+        where=("vhh_core", "MET_FLAG"),
+        unit="residues",
+        basis="convention",
+        source="A triage cut of this laboratory's, counting a liability "
+               "rather than measuring one: methionine oxidises, and whether "
+               "it matters depends on which methionine and how exposed it "
+               "is, which the structure screen answers and a count cannot.",
+        used_for="Sequence analysis: the developability flags on the "
+                 "properties table and in the triage view.",
     ),
     # --- DNA ---------------------------------------------------------------
     Constant(
