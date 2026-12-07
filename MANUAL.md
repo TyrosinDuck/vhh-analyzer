@@ -56,8 +56,8 @@ the
 
 ## 2. Getting around
 
-The app opens on a home page with eleven sections, sorted into three groups by
-the molecule they work on. The sidebar carries the same eleven entries under the
+The app opens on a home page with twelve sections, sorted into three groups by
+the molecule they work on. The sidebar carries the same twelve entries under the
 same group titles, plus a **Home** button at the top and, below the divider,
 the **Manual** you are reading, the **Guides** (§2.2), a **Reference** screen
 and a **Provenance** register, available from every screen.
@@ -81,6 +81,7 @@ whole manual back. **Download (Markdown)** saves it as a file.
 | | 🔲 **Plates & dilutions** | what to pipette for a dilution series, and which well holds what, as a sheet for the bench |
 | | 🦠 **Phage & panning** | the titre of a phage stock, how much of it a round of panning takes, and the report that leaves with a selection |
 | | 📏 **Gel quantification** | the lanes and bands of an SDS-PAGE gel image: molecular weights from the marker, relative areas, faint and saturated bands |
+| | 📈 **Curves & spectra** | spectra and ramps exported as text, one or several overlaid: A260, A280 and the A280/A260 ratio of a UV spectrum, the maxima and minima of a CD spectrum beside the bands of reference secondary structures, the Tm of a thermal melt by CD, fitted and normalised, and a fit of any x, y data to a model of a fixed list, with example files for each |
 | *no group*, below the divider | 🧭 **Guides** | a question, such as a Sanger screening, turned into the steps that answer it, §2.2 |
 | | 📐 **Reference** | the genetic code and the twenty amino acids, looked up rather than worked out |
 | | 🔎 **Provenance** | every constant the app computes with, what it is worth, and where it came from |
@@ -3464,8 +3465,8 @@ reason above. The two CSVs are for a machine: the grid, and one row per well.
 
 ## 7c. Gel quantification
 
-The last section of the **Bench** group. It needs no sequence: its input is
-a gel image.
+A section of the **Bench** group. It needs no sequence: its input is a gel
+image.
 
 Lanes, bands and their relative areas on an SDS-PAGE gel image, with each
 band's molecular weight read off the marker. It is the notebook this was
@@ -3630,6 +3631,360 @@ way; a note above the settings names the image still loaded, with a **Forget
 this image** button. Uploading another image replaces it. The image is kept
 where the rest of your session is, in the server's memory, until the browser
 tab's session ends (§13), the same way as the Sanger chromatograms (§8.1d).
+
+---
+
+## 7d. Curves & spectra
+
+The last section of the **Bench** group: what comes off an instrument once
+the tube has been measured. It needs no sequence. Four views, **UV
+absorbance**, **CD spectrum**, **Thermal melt (CD)** and **Custom fit**, each
+taking one file or several: several
+files are drawn on one figure and read into one table, each spectrum in its
+own colour in both, its name in the table coloured as its line. Past ten
+spectra the colours come round again with a dashed line, then a dotted one,
+and the table gains a *line* column naming it. The code is `curves.py` and
+can be imported from a notebook like the other modules.
+
+What it does not do yet, said once here rather than as empty views on the
+screen: a growth curve and BLI kinetics are planned on the same reading
+machinery and are not in this release.
+
+**Example files.** Each view has a **Load the example files** button, for
+somebody with no export to hand. The files are **simulated**, and the view
+says so while they are loaded: invented curves of the usual shape (a
+protein peak at 280 nm, one clean spectrum and one with nucleic acid, a
+beta-rich and a helical CD spectrum, two melts near 62 and 70 C, a
+Michaelis-Menten series in duplicate), written in
+the exact layout of real exports, a Specord table with semicolons and
+decimal commas, a plain comma table, a Jasco Spectra Manager CSV, so that
+they go through the same reader as an upload, detection included. They can
+be downloaded as a zip to see what an export the app reads looks like. None
+of them is a measurement of anything.
+
+### 7d.1 How a file is read
+
+Laboratory software writes the same number as `0.25` in one export and
+`0,25` in another, depending on a setting or on the language of the computer
+it runs on, and separates the fields with a comma, a semicolon or a tab. A
+reader that guessed wrong without saying so would read 0.25 as 25, or a whole
+line as one field. So every file is read in three decisions, each detected
+unless you make it:
+
+| Decision | Detected how | Choices |
+|---|---|---|
+| Field separator | tab, then semicolon, then comma: the first present on at least half the lines. The comma loses ties because in a semicolon file with decimal commas every line holds both | comma, semicolon, tab |
+| Decimal mark | a comma when numbers written with one outnumber those with a point; never a comma when the comma separates the fields | point, comma |
+| Encoding | UTF-8, then Windows-1252 | UTF-8, Windows-1252, Mac Roman, Latin-1 |
+
+**How the files are read** holds the three choices, applied to every file of
+the view. Left on *Detect*, each file is read the way its own content
+suggests, so exports of two instruments can be loaded together. **How each
+file was read** gives, for every file, what was decided and whether it was
+detected, and shows the first twelve lines of any one of them exactly as
+they were read. Mac Roman is offered and never detected: no program can tell
+it from Windows-1252 by the bytes, since the same byte is a degree sign in
+one and an inverted exclamation mark in the other. A separator and a decimal
+mark set to the same character are refused. A file that cannot be read is
+named in an error and the others are read anyway.
+
+Two layouts are recognised from the file's content, never from its name:
+
+| Layout | Recognised by | Seen on |
+|---|---|---|
+| Jasco Spectra Manager CSV | a line `XYDATA`, with `ORIGIN`, `XUNITS` or `YUNITS` above it | J-1500 exports of a CD spectrum and of a thermal ramp at one wavelength |
+| A plain table | anything else: the longest block of rows with at least two numbers, its column names taken from the line above when that line holds text | a Specord 200 spectrum |
+
+Each was written against **one real export** of its kind, December 2026, and
+the test suite reads those files when they are given to it (they are not in
+the repository). The extended information at the end of a Jasco file is read
+and never used in a computation: on the export this was written against, its
+concentration field said "0.2 mol/L" for a protein solution.
+
+### 7d.2 UV absorbance
+
+For each spectrum: A260, A280, the reading at a scatter wavelength and the
+A280/A260 ratio. All are **measured**: readings off your spectrum, with
+nothing computed but a quotient. By default the first column of a file is
+the wavelength and the second the absorbance; a file with more columns gets
+a choice under **Columns of each file**, where several absorbance columns
+are several spectra, named after the file and the column. With a single
+spectrum the five values are also shown as cards above the figure.
+
+A wavelength that is in the spectrum is read. One that falls between two
+measured points is interpolated linearly, and one outside the spectrum is
+missing; the *from* columns of the table say which for every value, and a
+warning names the spectra concerned, because an interpolated reading is not
+a reading.
+
+**Two ratios, and the app does not choose.** The raw ratio divides the two
+readings as they are. The scatter-corrected ratio takes the reading at the
+scatter wavelength off both terms first, (A280 - As) / (A260 - As). That is
+right when the baseline is lifted by turbidity, and wrong when the protein
+still absorbs at the scatter wavelength.
+
+| Setting | Default | What it is |
+|---|---|---|
+| Scatter wavelength | 310 nm | the laboratory's choice. Protocols also use 320, 330 or 340 nm, further from the tail of tryptophan absorption |
+| A280/A260 convention | 1.8 | the laboratory's convention, with no published source found. The raw ratio is labelled "at or above" or "below" it |
+
+The convention is a label and not a test of purity. The ratio a pure protein
+reaches depends on its tryptophan and tyrosine content, so a protein poor in
+both can sit under 1.8 while clean; a ratio under it is called "worth a look,
+not a verdict". Both defaults are on the provenance register as conventions.
+
+**No concentration is computed here.** A concentration from an A280 needs an
+extinction coefficient, and **Batch & QC > Quantify** (§5.1) does that,
+saying where the coefficient comes from and that a concentration from a
+predicted coefficient is derived. A button on the screen opens it.
+
+Downloads: the table of readings, the figure, and every point of every
+spectrum in one long table (spectrum, file, wavelength, absorbance), since
+two files need not share their wavelengths.
+
+### 7d.3 CD spectrum
+
+For each far-UV CD spectrum, its maxima and minima, each set beside the
+nearest band of the same sign among those of reference secondary structures.
+The extrema are **measured**: positions read off your spectrum. The bands
+are **published**:
+
+| Structure | Sign | Band (nm) |
+|---|---|---|
+| alpha-helix | negative | 222 |
+| alpha-helix | negative | 208 |
+| alpha-helix | positive | 193 |
+| beta-sheet | negative | 218 |
+| beta-sheet | positive | 195 |
+| disordered | negative | 195 |
+
+From Greenfield NJ (2006) Nat Protoc 1(6):2876-2890,
+doi:10.1038/nprot.2006.202, checked against the article: alpha-helical
+proteins have negative bands at 222 and 208 nm and a positive band at
+193 nm, well-defined antiparallel beta-sheets a negative band at 218 nm and a
+positive one at 195 nm, and disordered proteins very low ellipticity above
+210 nm and a negative band near 195 nm.
+
+**Columns.** By default the first column is the wavelength, the second the
+CD signal, and a column whose name holds "HT" the detector voltage, which is
+how a Jasco export is laid out. **Columns of each file** changes any of
+them, and the voltage can be set to *(none)*.
+
+**How an extremum is found.** The spectrum is sorted by wavelength. An
+extremum is a local maximum or minimum whose prominence, how far it stands
+above (or below) the deepest point that separates it from a higher (or
+lower) one, is at least a fraction of the spectrum's range: 3 per cent by
+default, adjustable on the screen. Lower lists shallower bumps, and
+eventually read noise. The default was set on a single spectrum, a VHH on a
+J-1500 from 260 to 180 nm with four accumulations, where 5 per cent missed
+the minimum at 217 nm: the deep band at 186 nm widens the range, and the
+217 nm minimum stands only 1.26 mdeg above its shoulder. The first and last
+points of a scan are never extrema, because an edge is where the scan
+stopped, not where the signal turned.
+
+On the figure, the extrema are dots, and a faint dotted line marks each
+reference band that at least one extremum was set beside, labelled with its
+structure and sign. A band no extremum was set beside is not drawn.
+
+**How it is set beside a band.** A maximum above zero is compared with the
+positive bands, a minimum below zero with the negative ones, and the nearest
+is given with its distance in nm. **No tolerance decides a match**: the
+distance is shown, and how close is close enough is yours to judge. A
+maximum below zero is a shoulder between two minima, and a minimum above
+zero a dip between two maxima: neither is a band of the sign it would be
+compared with, so both are listed with no band. On the spectrum this was
+written against, the extrema were a minimum at 230 nm (nearest band 222,
+8 nm away), a shoulder at 225 nm (no band), a minimum at 217 nm (beta-sheet,
+1 nm away), a maximum at 201 nm (beta-sheet, 6 nm away) and a minimum at
+186 nm, where the detector voltage had passed 600 V.
+
+**The detector voltage.** Towards the short wavelengths the HT voltage
+climbs and the CD signal stops being reliable. When the files carry it, it
+is drawn under the spectra, and **Leave out points where HT exceeds** drops
+the points above a limit you set, before the extrema are looked for. No
+limit is set for you: the right one depends on the instrument and the
+sample.
+
+**What this is not.** It is not a deconvolution: estimating the fractions of
+helix and sheet needs reference sets, which BeStSel or DichroWeb provide.
+On a VHH, read it with care: its spectrum is dominated by beta-sheet, and
+the aromatic side chains and the disulfide add bands of their own that a
+globular reference protein does not show, so an extremum may sit between two
+reference bands, or near none (the 230 nm minimum above is one). The signal
+is in the unit the file gives, millidegrees for a Jasco export, not in mean
+residue ellipticity: comparing two spectra in millidegrees compares their
+concentrations and path lengths as much as their structures.
+
+Downloads: the table of extrema, the figure, and every point of every
+spectrum, with its voltage when there is one.
+
+### 7d.4 Thermal melt followed by CD
+
+The CD signal at one wavelength as the temperature rises, one ramp or
+several. For each: the signal with a fitted two-state curve, the same data
+normalised to the fraction unfolded, a Tm from the fit with its interval,
+and a second Tm with no model at all. The signal is **measured**; the Tm,
+the enthalpy and the fraction unfolded of each point are **derived**.
+
+**Columns and temperature.** As in the CD view, the first column is the
+temperature, the second the signal, and a column whose name holds "HT" the
+detector voltage; **Columns of each file** changes them. The temperature is
+taken in degrees Celsius unless its column name says `[K]`, and a radio
+button changes it; everything is shown in degrees Celsius.
+
+**The model.** Two states, native and unfolded, in equilibrium at every
+temperature, each with a signal that drifts linearly with temperature:
+
+    signal = N(T) (1 - f) + U(T) f,   N(T) = aN + bN T,   U(T) = aU + bU T
+    f = K / (1 + K),   K = exp(-dH/R (1/T - 1/Tm)),   T in kelvin
+
+which is the same as K = exp(-dH (1 - T/Tm) / RT). Six parameters are
+fitted by least squares: the four baseline terms, Tm and the van 't Hoff
+enthalpy dH. R is the molar gas constant, computed as the product of the
+Avogadro and Boltzmann constants, both exact since the 2019 redefinition of
+the SI (NIST, CODATA 2022), rather than typed as a rounded 8.314. Reference:
+Greenfield NJ (2006) Using circular dichroism collected as a function of
+temperature to determine the thermodynamics of protein unfolding and binding
+interactions. Nat Protoc 1(6):2527-2535, doi:10.1038/nprot.2006.204.
+
+A form of this equation in circulation writes the exponent as
+dH (1 - T/Tm) / R, without the division by T. It finds the same Tm, because
+T changes little across a transition, but what it calls dH is then close to
+dH/Tm, an entropy in J/mol/K, smaller than the enthalpy by a factor equal
+to the Tm in kelvin, about 335 here; and with a positive dH its native and unfolded baselines come out
+swapped. On a synthetic melt with Tm 62 C and dH 400 kJ/mol, that form
+returned Tm 61.99 C and "dH" 1196, where dH/Tm is 1194 J/mol/K. The test
+suite pins the form used here.
+
+**The normalised curve.** Each point's fraction unfolded is
+(signal - N(T)) / (U(T) - N(T)) with the fitted baselines, drawn under the
+signal with the model's f(T) over it, so that several melts read on one
+scale from 0 to 1. It is derived, and only as good as the baselines: a
+baseline that is not reached inside the range is an extrapolation, and so
+is every fraction computed from it.
+
+**The derivative Tm.** The temperature where the signal changes fastest:
+the data resampled to their median temperature step and differentiated
+through a Savitzky-Golay filter of 9 points by default (4.5 C on a 0.5 C
+ramp), order 2, adjustable. No model, no baseline, and no interval. It is a
+second estimate beside the fit, not a check of it, and **when the two
+differ, both are shown and the app does not choose**. On the ramp this was
+written against, a VHH at 203 nm heated at 0.5 C/min from 25 to 96 C, the
+fit gave 67.27 C (67.14 to 67.40) and the derivative 67.36 C.
+
+**Settings.**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Fit between | the whole range | leaves out what is not the transition, aggregation after unfolding say. On the ramp above, fitting from 30 to 90 C moved the Tm from 67.27 to 67.43 C: the choice of range is a choice of baselines |
+| Reversibility was checked | off | shows the van 't Hoff enthalpy with its interval. Off, no enthalpy is shown and every Tm is called apparent |
+| Leave out points where HT exceeds | no limit | drops the points above a detector voltage you set |
+| Derivative window | 9 points | the width of the Savitzky-Golay window |
+
+**Reversibility.** The enthalpy has thermodynamic meaning only for a
+reversible two-state transition. Tick the box only if a cooling ramp, or a
+spectrum after cooling, gave the native signal back. Many VHHs aggregate or
+refold only partly after heating; their Tm is then apparent and depends on
+the heating rate, which is why the table quotes the temperature programme
+each Jasco file states. The enthalpy is van 't Hoff, from the steepness of
+the curve, not a calorimetric enthalpy.
+
+**The table and its notes.** Per ramp: the wavelength and the programme the
+file states, the points used, the fitted Tm and its 95 per cent interval,
+the derivative Tm, the enthalpy when reversibility was checked, and the
+temperatures at which the fitted curve is 10 per cent and 90 per cent
+unfolded. A note says when one of those lies outside the range fitted (that
+baseline is extrapolated), when the Tm itself does, and when a fit did not
+converge. The downloads give the table and every point used, with its fitted
+value, residual and fraction unfolded: the residuals are where an
+intermediate or aggregation shows, as a pattern the model cannot follow.
+
+### 7d.5 Custom fit
+
+Any x, y data, fitted by least squares to one or several models of a fixed
+list. Upload a table with x in one column and y in one or several; by
+default the first column is x and every other one a y, and **Columns of
+each file** changes that. Each y column is its own dataset with its own fit,
+unless **The y columns of a file are replicates** is ticked, which stacks
+them against the same x and fits them once.
+
+**Why a list and not an equation box.** An equation typed by a visitor and
+run on a public server is a way in for arbitrary code, and a free choice of
+model invites trying until one fits. The list holds the models most used at
+the bench:
+
+| Model | Equation | Parameters (unit, in terms of x and y) | Reference |
+|---|---|---|---|
+| Straight line | `y = a x + b` | a (y/x), b (y) | standard form |
+| Second-order polynomial | `y = a x^2 + b x + c` | a (y/x^2), b (y/x), c (y) | standard form |
+| One-phase exponential decay | `y = A exp(-k x) + C` | A (y), k (1/x), C (y) | standard form |
+| One-phase exponential rise to a plateau | `y = Y0 + A (1 - exp(-k x))` | A (y), k (1/x), Y0 (y) | standard form |
+| Exponential growth | `y = A exp(k x)` | A (y), k (1/x) | standard form |
+| Two-phase exponential decay | `y = A1 exp(-k1 x) + A2 exp(-k2 x) + C` | A1 (y), k1 (1/x), A2 (y), k2 (1/x), C (y) | standard form |
+| Michaelis-Menten (one-site saturation) | `y = Ymax x / (K + x)` | Ymax (y), K (x) | Michaelis and Menten 1913 |
+| Hill equation | `y = Ymax x^n / (K^n + x^n)` | Ymax (y), K (x), n | Hill 1910 |
+| Four-parameter logistic (EC50 / IC50) | `y = bottom + (top - bottom) / (1 + (EC50 / x)^h)` | bottom (y), top (y), EC50 (x), h | standard form |
+| Boltzmann sigmoid | `y = bottom + (top - bottom) / (1 + exp((x0 - x) / s))` | bottom (y), top (y), x0 (x), s (x) | standard form |
+| Logistic growth | `y = K / (1 + exp(-r (x - x0)))` | K (y), r (1/x), x0 (x) | standard form |
+| Gaussian peak | `y = A exp(-(x - mu)^2 / (2 sigma^2)) + C` | A (y), mu (x), sigma (x), C (y) | standard form |
+| Power law | `y = a x^b` | a (y/x^b), b | standard form |
+
+Michaelis L, Menten ML (1913) Die Kinetik der Invertinwirkung. Biochem Z
+49:333-369, English translation by Johnson KA, Goody RS (2011) Biochemistry
+50:8264-8269, doi:10.1021/bi201284u; the same hyperbola is the one-site
+binding isotherm, with Ymax as Bmax and K as Kd. Hill AV (1910) J Physiol
+40:iv-vii. The models marked "standard form" have no single paper behind
+them in this app's reading, and the app says so rather than cite one.
+
+The *unit* of each parameter is written in terms of the units of x and y,
+which the app does not know: K is in the unit of x, a rate k in one over
+it. The Hill equation, the four-parameter logistic and the power law are
+defined for x > 0 only; points at or below zero are left out of them, and
+the table says how many.
+
+**How a fit is made and reported.** Least squares (`scipy.optimize.curve_fit`)
+from a starting point each model computes from the data, within bounds that
+keep a rate, a width or a Hill coefficient positive. Each parameter comes
+with its estimate and a 95 per cent confidence interval (*low*, *high*),
+the estimate plus or minus the t quantile times the standard error from the
+covariance matrix. The interval assumes the model is nearly linear in its
+parameters near the optimum, which is false when the data barely constrain
+a parameter: the bottom plateau of a logistic the data only approach comes
+out with a wide interval, and is shown as it is. An interval that cannot be
+computed is "not determined", never zero. Notes say when a parameter that is
+a position on the x axis (K, EC50, x0, mu) lies outside the data, and when
+a parameter ends on a search bound. A fit that cannot be done says why:
+too few points for the parameters, too few distinct x values, or no
+convergence.
+
+Every 95 per cent interval misses the true value one time in twenty by
+construction. The test suite fits every model to data built from known
+parameters; across some forty parameters, one interval missed its true value
+by a hair, which is the expected rate rather than a defect.
+
+**Several models.** Each chosen model is fitted to each dataset, drawn with
+its own line style over the points in the dataset's colour, with the
+residuals underneath. The R2 and the AICc are beside the parameters. A lower
+AICc means a closer fit for the number of parameters on the same points,
+not a truer mechanism, and a difference of a few units is no difference;
+**when several models are fitted, all are shown and the app does not
+choose**. A pattern in the residuals says the model does not follow the
+data, whatever the R2.
+
+**Fit between** limits the fit to a range of x, the same for every dataset.
+
+The example opens on the Michaelis-Menten series with its two replicates
+pooled and the Michaelis-Menten and Hill models chosen, which is the
+comparison it is there to show: on data built from a hyperbola, the Hill
+coefficient comes out near 1 and the AICc does not favour the extra
+parameter.
+
+### 7d.6 Leaving the screen and coming back
+
+The files of each view, uploaded or loaded as examples, are kept for the
+session, in the server's memory and nowhere else, as the gel screen keeps its image: leaving the screen and
+coming back finds them, and the analysis, as they were. **Forget these
+files** clears a view's files. The settings are kept the same way.
 
 ---
 
@@ -4904,6 +5259,22 @@ somewhere other than Community Cloud.
   here, so nothing in the suite checks them.
 - The provenance register shows the live value of every constant and cannot
   check that the sentence beside it still describes that value.
+- Each instrument layout in Curves & spectra was written against one real
+  export of its kind, and the extended information of a Jasco file is shown
+  but never used in a computation.
+- The A280/A260 convention of 1.8 has no published source and depends on the
+  protein's aromatic content; it labels a reading and decides nothing.
+- The extrema of a CD spectrum are set beside published bands as a hint, not
+  a deconvolution, and the signal is not converted to mean residue
+  ellipticity.
+- A thermal melt is fitted as a two-state transition. Without a check of
+  reversibility its Tm is apparent and depends on the heating rate, and no
+  enthalpy is shown; with one, the enthalpy is van 't Hoff, not calorimetric.
+  The fraction unfolded rests on the fitted baselines.
+- A custom fit gives the parameters of the model chosen, from a fixed list;
+  it does not say the model is the right one. Several models are shown side
+  by side, never ranked into a verdict.
+- The example files of Curves & spectra are simulated.
 
 ---
 

@@ -1710,3 +1710,132 @@ def test_the_gel_and_its_settings_survive_a_visit_elsewhere(app):
     _no_failure(app, "gel screen, image forgotten")
     assert _gel_images(app) == 0
     assert any("No image yet" in i.value for i in app.info)
+
+
+
+CURVES = "📈 Curves & spectra"
+
+
+def _styled_values(app, column):
+    """The frames on the screen that have this column, unwrapped from a
+    Styler when the screen coloured them."""
+    out = []
+    for d in app.dataframe:
+        value = d.value
+        frame = getattr(value, "data", value)
+        if column in frame.columns:
+            out.append(frame)
+    return out
+
+
+def test_the_uv_view_overlays_two_files_read_in_two_formats(app):
+    """A semicolon file with decimal commas and a comma file with points,
+    read together without being told, one row and one colour each."""
+    from test_curves import specord_bytes
+
+    _goto(app, CURVES)
+    _no_failure(app, "curves screen, empty")
+    app.radio(key="curves_view").set_value("🌈 UV absorbance").run()
+    assert any("No spectrum yet" in i.value for i in app.info)
+    app.file_uploader(key="abs_in").set_value([
+        ("first.csv", specord_bytes(), "text/csv"),
+        ("second.csv", specord_bytes(decimal_comma=False), "text/csv"),
+    ]).run()
+    _no_failure(app, "uv view, two files")
+    readings = _styled_values(app, "A280/A260")
+    assert readings, "no table of readings"
+    assert list(readings[0]["spectrum"]) == ["first", "second"]
+    assert readings[0]["A280"].iloc[0] == pytest.approx(
+        readings[0]["A280"].iloc[1])
+    how = _styled_values(app, "decimal mark")[0]
+    assert set(how["separator"]) == {"semicolon (detected)",
+                                     "comma (detected)"}
+    downloads = [b.label for b in app.get("download_button")]
+    assert "Readings (CSV)" in downloads and "Figure (PNG)" in downloads
+
+    _click(app, "🏠 Home")
+    _goto(app, CURVES)
+    assert any("2 file(s) still loaded" in i.value for i in app.info)
+    assert _styled_values(app, "A280/A260")
+
+
+def test_the_cd_view_lists_extrema_beside_the_bands(app):
+    from test_curves import jasco_cd_bytes
+
+    _goto(app, CURVES)
+    app.radio(key="curves_view").set_value("🌀 CD spectrum").run()
+    assert any("No CD spectrum yet" in i.value for i in app.info)
+    app.file_uploader(key="cd_in").set_value(
+        [("cd.csv", jasco_cd_bytes(), "text/csv")]).run()
+    _no_failure(app, "cd view, one file")
+    extrema = _styled_values(app, "nearest band")
+    assert extrema, "no table of extrema"
+    found = extrema[0].set_index("wavelength_nm")
+    assert found.loc[217, "nearest band"] == "beta-sheet, negative at 218 nm"
+    bands = _styled_values(app, "band_nm")
+    assert bands and len(bands[0]) == 6
+    assert any("Greenfield" in c.value for c in app.caption)
+
+
+def test_the_melt_view_fits_a_ramp_and_shows_the_enthalpy_only_when_asked(app):
+    from test_curves import jasco_melt_bytes
+
+    _goto(app, CURVES)
+    app.radio(key="curves_view").set_value("🌡️ Thermal melt (CD)").run()
+    assert any("No melt yet" in i.value for i in app.info)
+    app.file_uploader(key="melt_in").set_value(
+        [("ramp.csv", jasco_melt_bytes(62.0), "text/csv")]).run()
+    _no_failure(app, "melt view, one ramp")
+    results = _styled_values(app, "Tm derivative (°C)")
+    assert results, "no table of results"
+    row = results[0].iloc[0]
+    assert row["Tm low"] < 62 < row["Tm high"]
+    assert row["wavelength"] == "203 nm"
+    assert "Ramp rate 0.5 C/min" in row["ramp"]
+    assert "dH vH (kJ/mol)" not in results[0].columns
+    assert any("apparent" in c.value for c in app.caption)
+
+    app.checkbox(key="melt_reversible").check().run()
+    _no_failure(app, "melt view, reversible")
+    results = _styled_values(app, "Tm derivative (°C)")
+    assert "dH vH (kJ/mol)" in results[0].columns
+
+
+@pytest.mark.parametrize("view, prefix, column", [
+    ("🌈 UV absorbance", "abs", "A280/A260"),
+    ("🌀 CD spectrum", "cd", "nearest band"),
+    ("🌡️ Thermal melt (CD)", "melt", "Tm derivative (°C)"),
+    ("📐 Custom fit", "fit", "parameter"),
+])
+def test_every_curves_view_runs_on_its_example_files(app, view, prefix,
+                                                     column):
+    _goto(app, CURVES)
+    app.radio(key="curves_view").set_value(view).run()
+    held = f"{prefix}_in_held"
+    if app.session_state[held] if held in app.session_state else None:
+        app.button(key=f"{prefix}_in_forget").click().run()
+    app.button(key=f"{prefix}_in_load_example").click().run()
+    _no_failure(app, f"{view}, example loaded")
+    assert any("Simulated data" in i.value for i in app.info)
+    assert _styled_values(app, column), f"{view}: no result table"
+    labels = [b.label for b in app.get("download_button")]
+    assert "The example files (.zip)" in labels
+    app.button(key=f"{prefix}_in_forget").click().run()
+    assert not _styled_values(app, column)
+
+
+def test_the_custom_fit_example_opens_on_two_models_with_replicates_pooled(app):
+    _goto(app, CURVES)
+    app.radio(key="curves_view").set_value("📐 Custom fit").run()
+    if "fit_in_held" in app.session_state and app.session_state["fit_in_held"]:
+        app.button(key="fit_in_forget").click().run()
+    app.button(key="fit_in_load_example").click().run()
+    _no_failure(app, "custom fit example")
+    table = _styled_values(app, "parameter")[0]
+    assert set(table.model) == {"Michaelis-Menten (one-site saturation)",
+                                "Hill equation"}
+    assert table.dataset.nunique() == 1, "replicates not pooled"
+    assert any("AICc is beside each" in c.value for c in app.caption)
+    app.checkbox(key="fit_pool").uncheck().run()
+    _no_failure(app, "custom fit, replicates apart")
+    assert _styled_values(app, "parameter")[0].dataset.nunique() == 2

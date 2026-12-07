@@ -18,7 +18,7 @@ from shell import (APP_ICON, APP_NAME, AUTHOR_URL, BUTTON_TEXT, DOI, DOI_URL,
                    group_header_html, report_url, sections_by_group,
                    usage_mailto, usage_url)
 
-__version__ = "2026.12.07a"
+__version__ = "2026.12.07e"
 
 # Drawn as inline SVG rather than with a diagramming library: it is a few boxes
 # and six arrows, it has to be legible on a light and a dark theme, and a
@@ -34,15 +34,15 @@ __version__ = "2026.12.07a"
 # so the theme is handled inside it: `currentColor` follows the body colour,
 # and `shell.follow_app_theme` sets that colour from the app's theme (not the
 # operating system's, see there for why).
-FLOW_DIAGRAM = """<svg viewBox="0 0 900 880" xmlns="http://www.w3.org/2000/svg"
+FLOW_DIAGRAM = """<svg viewBox="0 0 900 985" xmlns="http://www.w3.org/2000/svg"
      style="width:100%;height:auto;max-width:900px" role="img"
      aria-label="How the sections feed each other. You supply the input
      yourself to Sanger sequencing (.ab1 files), Sequence analysis (sequences),
      Structure (a model), Gene diagnosis (coding DNA), Batch &amp; QC (a
      sequence), Buffers &amp; media (a recipe, a volume and a concentration),
-     Phage &amp; panning (an A260 reading) and Gel quantification (a gel
-     image); the last three, and Plates &amp; dilutions, take nothing from
-     the other sections.
+     Phage &amp; panning (an A260 reading), Gel quantification (a gel
+     image) and Curves &amp; spectra (instrument exports); the last four,
+     and Plates &amp; dilutions, take nothing from the other sections.
      Sanger sequencing and the sequence library feed Sequence analysis, which
      feeds Structure, Gene diagnosis, In-silico cloning and Batch &amp; QC; the
      library
@@ -89,6 +89,7 @@ FLOW_DIAGRAM = """<svg viewBox="0 0 900 880" xmlns="http://www.w3.org/2000/svg"
     <path d="M 442 536 V 556"/>
     <path d="M 442 382 V 402"/>
     <path d="M 755 684 V 698"/>
+    <path d="M 755 846 V 856"/>
   </g>
   <g fill="none" stroke="currentColor" stroke-opacity="0.34" stroke-width="1.3"
      stroke-dasharray="5 4">
@@ -100,6 +101,7 @@ FLOW_DIAGRAM = """<svg viewBox="0 0 900 880" xmlns="http://www.w3.org/2000/svg"
     <rect x="347" y="492" width="190" height="42" rx="8"/>
     <rect x="347" y="338" width="190" height="42" rx="8"/>
     <rect x="660" y="642" width="190" height="40" rx="8"/>
+    <rect x="660" y="810" width="190" height="34" rx="8"/>
   </g>
   <g font-size="11" fill="currentColor" fill-opacity="0.72" text-anchor="middle"
      font-family="system-ui, -apple-system, sans-serif">
@@ -119,6 +121,8 @@ FLOW_DIAGRAM = """<svg viewBox="0 0 900 880" xmlns="http://www.w3.org/2000/svg"
     <text x="442" y="525" font-weight="600">an A260</text>
     <text x="755" y="659">you upload</text>
     <text x="755" y="674" font-weight="600">a gel image</text>
+    <text x="755" y="824">you export</text>
+    <text x="755" y="838" font-weight="600">instrument files</text>
   </g>
 
   <!-- Edge labels -->
@@ -159,6 +163,8 @@ FLOW_DIAGRAM = """<svg viewBox="0 0 900 880" xmlns="http://www.w3.org/2000/svg"
     <text x="442" y="751" font-size="11" fill-opacity="0.68">carry-over, and which well</text>
 
     <text x="753" y="751" font-size="11" fill-opacity="0.68">lanes, bands, relative areas</text>
+
+    <text x="753" y="909" font-size="11" fill-opacity="0.68">UV, CD, melts, fits</text>
   </g>
 <!--LEGEND-->
 </svg>"""
@@ -195,6 +201,10 @@ _BOXES = {
     # above it says. The library's DNA arrow passes to its right at x=878 and
     # below it at y=800, clear of both.
     "gel": (642, 700, 222, 70, 10),
+    # Under the gel, below the line the library's DNA arrow draws at y=800,
+    # which is why the canvas grew from 880 to 985 and the legend moved
+    # down with it. No arrow comes in: an instrument export is uploaded.
+    "curves": (642, 858, 222, 70, 10),
 }
 _HUB = "analysis"
 
@@ -224,9 +234,9 @@ def flow_diagram() -> str:
     for i, name in enumerate(names):
         cx, colour = left + i * step, GROUPS[name][0]
         legend.append(
-            f'    <rect x="{cx - 45:.0f}" y="848" width="16" height="16" '
+            f'    <rect x="{cx - 45:.0f}" y="950" width="16" height="16" '
             f'rx="4" fill="{colour}" fill-opacity="0.35" stroke="{colour}"/>'
-            f'<text x="{cx - 22:.0f}" y="861" font-weight="600">{name}</text>')
+            f'<text x="{cx - 22:.0f}" y="963" font-weight="600">{name}</text>')
     legend.append("  </g>")
     # Box titles come from SECTIONS, so a renamed section is renamed here too.
     # Escaped, because a label may hold an "&" ("Batch & QC").
@@ -371,7 +381,9 @@ def render(settings: Settings) -> None:
             follow_app_theme()
             + "<style>body{font-family:system-ui,-apple-system,sans-serif}"
               "</style>"
-            + flow_diagram(), height=760)
+            # Grown with the canvas, 880 to 985 units tall, when the Curves
+            # & spectra box was added under the DNA arrow.
+            + flow_diagram(), height=850)
         st.markdown("""
 Three things the diagram cannot carry:
 

@@ -26,6 +26,17 @@ specification and has been checked by reading its own output back through
 Biopython, which is the parser the app uses; it has not been checked against a
 sequencing instrument's software.
 
+**The Curves & spectra examples are simulated too**, and said to be. Each
+view gets files written in the exact layout of the exports the section was
+built against, a Specord table with semicolons and decimal commas, a plain
+comma table, a Jasco Spectra Manager CSV, so that an example goes through the
+same reader as an upload, detection included. The numbers are invented:
+sums of Gaussian bands for the spectra, the two-state model for the ramps,
+a Michaelis-Menten series in duplicate for the fitting data, each with a
+little noise. Their
+shapes are those a reader expects (a protein peak at 280 nm, a beta-rich CD
+spectrum, a melt near 62 C); none of them is a measurement of anything.
+
 **The structure example is a real file**, PDB entry 1MEL, shipped in
 `data/examples/`. It is a crystal structure rather than a model, so there is no
 pLDDT in it, and it is a complex, so the interface view has something to
@@ -43,10 +54,11 @@ import numpy as np
 
 __all__ = [
     "SANGER_NOTE", "STRUCTURE_EXAMPLE", "sanger_example_files",
-    "structure_example", "write_ab1", "__version__",
+    "structure_example", "write_ab1", "CURVES_NOTE",
+    "curves_example_files", "__version__",
 ]
 
-__version__ = "2026.11.16a"
+__version__ = "2026.12.07a"
 
 # Said on every screen that offers the reads, and written into the files
 # themselves, so a file that leaves the app still carries it.
@@ -358,3 +370,95 @@ def sanger_example_files() -> list[tuple[str, bytes]]:
         files.append((f"{stem}.ab1",
                       _ab1_bytes(seq, quals, f"{stem} (SIMULATED)", rng)))
     return files
+
+
+
+# --------------------------------------------------------------------------- #
+# Curves & spectra
+# --------------------------------------------------------------------------- #
+
+CURVES_NOTE = ("Simulated data, not measurements: invented curves of the "
+               "usual shape, written in the layout of real instrument "
+               "exports so that they are read the way an upload is.")
+
+
+def _gauss(x, centre, width):
+    return np.exp(-((x - centre) / width) ** 2)
+
+
+def _uv(rng, nucleic: float) -> tuple[np.ndarray, np.ndarray]:
+    wl = np.arange(250, 321, 1.0)
+    a = (0.22 * _gauss(wl, 278, 16) + 0.04 * _gauss(wl, 288, 4)
+         + nucleic * _gauss(wl, 260, 14) + 0.012 * (250 / wl) ** 4
+         + rng.normal(0, 0.0008, len(wl)))
+    return wl, a
+
+
+def _jasco(title: str, x_units: str, rows, info: list[str]) -> bytes:
+    head = [f"TITLE,{title}", "DATA TYPE,", "ORIGIN,JASCO",
+            f"XUNITS,{x_units}", "YUNITS,CD [mdeg]", "Y2UNITS,HT [V]",
+            f"NPOINTS,{len(rows)}", "XYDATA"]
+    data = [f"{x:.4f},{y:.6f},{h:.3f}" for x, y, h in rows]
+    tail = ["", "##### Extended Information", "[Comments]",
+            f"Comment,{CURVES_NOTE}", "", "[Measurement Information]",
+            *info, ""]
+    return "\r\n".join(head + data + tail).encode("utf-8")
+
+
+def curves_example_files(view: str) -> list[tuple[str, bytes]]:
+    """Example files for one view of Curves & spectra: ``"uv"``, ``"cd"``,
+    ``"melt"`` or ``"fit"``. Seeded, so the same files every time."""
+    import curves
+
+    rng = np.random.default_rng(20261207)
+    if view == "uv":
+        out = []
+        for name, nucleic, semicolon in (("example_clean_protein", 0.035, True),
+                                         ("example_with_nucleic_acid", 0.14,
+                                          False)):
+            wl, a = _uv(rng, nucleic)
+            if semicolon:
+                lines = ["nm;A"] + [f"{w:.6f};{v:.6f}".replace(".", ",")
+                                    for w, v in zip(wl, a)]
+            else:
+                lines = ["nm,A"] + [f"{w:.6f},{v:.6f}" for w, v in zip(wl, a)]
+            out.append((f"{name}.csv",
+                        ("\r\n".join(lines) + "\r\n").encode("utf-8")))
+        return out
+    if view == "cd":
+        wl = np.arange(260, 179, -1.0)
+        ht = 220 + 800 * np.exp(-(wl - 180) / 9)
+        beta = (10 * _gauss(wl, 199, 6) - 3.2 * _gauss(wl, 217, 5)
+                - 3 * _gauss(wl, 231, 2.5) - 14 * _gauss(wl, 186, 3))
+        helix = (22 * _gauss(wl, 193, 5) - 13 * _gauss(wl, 208, 5)
+                 - 12 * _gauss(wl, 222, 7))
+        out = []
+        for name, y in (("example_beta_rich", beta),
+                        ("example_helical", helix)):
+            y = y + rng.normal(0, 0.08, len(wl))
+            out.append((f"{name}.csv", _jasco(
+                name, "NANOMETERS", list(zip(wl, y, ht)),
+                ["Instrument name,simulated", "Accumulations,4"])))
+        return out
+    if view == "melt":
+        t = np.arange(25, 96.5, 0.5)
+        out = []
+        for name, tm, dh in (("example_melt_tm62", 62.0, 420.0),
+                             ("example_melt_tm70", 70.0, 380.0)):
+            y = curves._two_state(t, 10, -0.02, -15, 0.012, tm, dh) \
+                + rng.normal(0, 0.18, len(t))
+            ht = 317 + 0.2 * (t - 25)
+            out.append((f"{name}.csv", _jasco(
+                name, "Temperature[C]", list(zip(t, y, ht)),
+                ["Monitor wavelength,203 nm",
+                 "Stage-1,Target 97 C, Interval 0.5 C, Ramp rate 0.5 C/min"])))
+        return out
+    if view == "fit":
+        s = np.array([2, 5, 10, 20, 40, 80, 160, 320.0])
+        rate = 1.2 * s / (25 + s)
+        mm = ["substrate_uM,rate_rep1,rate_rep2"] + [
+            f"{x:g},{v * (1 + rng.normal(0, 0.03)):.4f},"
+            f"{v * (1 + rng.normal(0, 0.03)):.4f}" for x, v in zip(s, rate)]
+        return [("example_michaelis_menten.csv",
+                 ("\n".join(mm) + "\n").encode("utf-8"))]
+    raise ValueError(f"No example for view {view!r}")

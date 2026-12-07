@@ -60,6 +60,73 @@ ran, from its Zenodo record.
   `tifffile`, for 16-bit TIFF. They bring `imageio`, `lazy-loader` and
   `networkx` into the lock.
 
+- **Curves & spectra**, a new section, the sixth of the Bench group:
+  spectra exported as text, one file or several overlaid, each spectrum in
+  its own colour on the figure and in the table, where its name is coloured
+  as its line. Two views. **UV absorbance** reads A260, A280, a scatter
+  wavelength (310 nm by default) and the A280/A260 ratio, raw and with the
+  scatter reading taken off both terms, the two shown side by side; the raw
+  ratio is labelled against the laboratory's convention of 1.8, which has no
+  published source and is a label, not a test. No concentration is computed
+  there: Batch & QC > Quantify does it. **CD spectrum** lists the maxima and
+  minima of far-UV CD spectra, each beside the nearest band of the same sign
+  among those Greenfield (2006, Nat Protoc) gives for alpha-helix,
+  beta-sheet and disordered proteins, checked against the article, with the
+  distance in nm and no tolerance deciding a match. A maximum below zero is
+  a shoulder and is compared with no band. The detector voltage is drawn
+  under the spectra, and points above a limit the user sets are left out.
+  Not a deconvolution, and not in mean residue ellipticity; both are said on
+  the screen.
+  On the figure, only the bands some extremum was set beside are drawn,
+  labelled with their structure and sign. **Thermal melt (CD)** fits each
+  ramp with a two-state transition between two sloping baselines, in the
+  van 't Hoff form K = exp(-dH/R (1/T - 1/Tm)) (Greenfield 2006, Nat
+  Protoc), with R computed from the exact Avogadro and Boltzmann constants,
+  and draws beside the signal the curve normalised to fraction unfolded.
+  The fitted Tm, with its 95 per cent interval, sits beside the Tm where
+  the signal changes fastest (a Savitzky-Golay derivative); both are shown
+  and the app does not choose. The van 't Hoff enthalpy is shown only when
+  the user ticks that reversibility was checked; otherwise every Tm is
+  called apparent and the heating programme the file states is quoted. A
+  note says when a baseline is not reached inside the range fitted.
+  **Custom fit** fits any x, y table to one or several models of a fixed
+  list of thirteen (straight line, second-order polynomial, one- and
+  two-phase exponential decay, exponential rise and growth,
+  Michaelis-Menten, Hill, four-parameter logistic, Boltzmann, logistic
+  growth, Gaussian, power law), with a 95 per cent interval on every
+  parameter, R2, AICc, residuals, notes for an extrapolated position or a
+  parameter on its bound, and replicate columns fitted together on demand.
+  A list rather than an equation box: a typed equation run on a public
+  server is a way in for arbitrary code. The two references given,
+  Michaelis and Menten 1913 and Hill 1910, were checked; the other forms
+  say they are standard forms rather than cite a paper.
+- **Example files** for each view, simulated and said to be, written in the
+  layout of real exports (a Specord table with semicolons and decimal
+  commas, a comma table, Jasco CSVs) so that they go through the same
+  reader as an upload; `demo.curves_example_files`.
+- `curves.py`, importable from a notebook: reading text exports with the
+  field separator, the decimal mark and the encoding detected unless given,
+  said on the screen file by file, with a panel to overrule them; two
+  layouts recognised by content (Jasco Spectra Manager CSV, plain table),
+  each written against one real export (J-1500, Specord 200) that the test
+  suite reads when given through `CURVES_VALIDATION_DIR` and that is not in
+  the repository.
+- The smallest extremum listed is 3 per cent of the spectrum's range by
+  default, adjustable. 5 per cent was tried first, and on the real J-1500
+  spectrum it missed the minimum at 217 nm, the one beside the beta-sheet
+  band, because the deep band at 186 nm widens the range.
+- Twelve constants on the provenance register: two standard wavelengths,
+  the scatter wavelength and the ratio (conventions), the published CD
+  bands, the extremum threshold and the derivative window (each observed on
+  a single file), the Avogadro and Boltzmann constants (published), zero
+  Celsius in kelvin (standard), the 10 and 90 per cent bounds of a
+  transition and the confidence level (conventions).
+- The manual says why the form of the two-state equation without the
+  division by T, which circulates in laboratory scripts, is not used: it
+  finds the same Tm and an "enthalpy" that is dH/Tm.
+- The flow diagram on the home page has a box for the new section, under
+  the DNA arrow, and the canvas grew from 880 to 985 units to hold it.
+
 ## [1.2.0], 2026-12-04
 
 A release of corrections. An independent audit of commit `864f1ac`, run in

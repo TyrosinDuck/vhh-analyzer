@@ -34,7 +34,7 @@ import structure as stx
 import triage as tg
 import vhh_core as vc
 
-__version__ = "2026.12.07b"
+__version__ = "2026.12.07f"
 
 EXAMPLE = """>caplacizumab
 EVQLVESGGGLVQPGGSLRLSCAASGRTFSYNPMGWFRQAPGKGRELVAAISRTGGSTYYPDSVEG
@@ -876,6 +876,15 @@ SECTIONS = {
             "ones, with control figures that show where the lanes and the "
             "marker were placed.",
             "Bench"),
+    "curves": ("📈", "Curves & spectra",
+               "Spectra, ramps and any x, y data exported as text, one or "
+               "several side by side, each in its own colour on the figure "
+               "and in the table: a UV absorbance spectrum read at 260, 280 "
+               "and a scatter wavelength, a far-UV CD spectrum with its "
+               "extrema beside the bands of reference secondary structures, "
+               "a thermal melt by CD fitted and normalised, and a fit to a "
+               "model of a fixed list. Example files for each.",
+               "Bench"),
 }
 
 # The screens that belong to no group: what you consult rather than what

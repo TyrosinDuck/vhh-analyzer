@@ -41,6 +41,7 @@ import sanger as sg
 import specificity as sp
 import af3
 import gel
+import curves as cvs
 import buffers as bf
 import structure as stx
 import tnp
@@ -49,7 +50,7 @@ import vhh_core as vc
 
 from shell import CACHE_MAX_ENTRIES, CACHE_TTL, _FIG_CACHE, fig_to_png
 
-__version__ = "2026.12.07a"
+__version__ = "2026.12.07e"
 
 def _analyze(seqs: dict[str, str], ph: float, method: str):
     return vc.analyze(seqs, ph=ph, method=method)
@@ -994,4 +995,105 @@ def png_gel(payload: bytes, name: str, params: gel.GelParams, which: str,
     draw = {"lanes": gel.figure_lanes, "zone": gel.figure_zone,
             "summary": gel.figure_summary}[which]
     return fig_to_png(draw(gel_analysis(payload, name, params)), dpi=dpi,
+                      close=True)
+
+
+# --------------------------------------------------------------------------- #
+# Curves & spectra
+# --------------------------------------------------------------------------- #
+#
+# Keyed on the file's bytes and on the three reading options, never on the
+# file name: the same bytes read with a different separator are a different
+# table, and a renamed file is the same one. Every function below takes the
+# options as plain strings so that the cache key is visible in the signature.
+
+def _curves_prepared(payload: bytes, separator: str, decimal: str,
+                     encoding: str) -> "cvs.Prepared":
+    return cvs.prepare(payload, cvs.ReadOptions(separator or None,
+                                                decimal or None,
+                                                encoding or None))
+
+
+@st.cache_data(show_spinner=False, ttl=CACHE_TTL or 60, max_entries=16)
+def curves_prepare(payload: bytes, separator: str, decimal: str,
+                   encoding: str):
+    """The decoded export and what was decided about it. Raises
+    `curves.CurvesError` when it cannot be read with these options."""
+    return _curves_prepared(payload, separator, decimal, encoding)
+
+
+@st.cache_data(show_spinner=False, ttl=CACHE_TTL or 60, max_entries=16)
+def curves_xy(payload: bytes, separator: str, decimal: str, encoding: str):
+    """Columns of numbers, from a Jasco export or a plain table."""
+    return cvs.read_xy(curves_prepare(payload, separator, decimal, encoding))
+
+
+@st.cache_data(**_FIG_CACHE)
+def png_spectra(spectra: tuple, scatter_nm: float) -> bytes:
+    """``spectra`` is a tuple of (label, wavelengths, absorbances), in the
+    order that sets each one's colour, see `curves.spectrum_style`."""
+    return fig_to_png(cvs.figure_spectra(spectra, scatter_nm), close=True)
+
+
+@st.cache_data(show_spinner=False, ttl=CACHE_TTL or 60, max_entries=32)
+def curves_cd_extrema(wavelengths: tuple, signal: tuple, ht: tuple | None,
+                      ht_max: float | None, prominence: float):
+    """The extrema of one CD spectrum, see `curves.cd_extrema`."""
+    return cvs.cd_extrema(wavelengths, signal, ht, ht_max, prominence)
+
+
+@st.cache_data(**_FIG_CACHE)
+def png_cd(spectra: tuple, ht_max: float | None, prominence: float,
+           unit: str) -> bytes:
+    """``spectra`` is a tuple of (label, wavelengths, signal, ht or None),
+    in the order that sets each one's colour."""
+    extrema = {label: curves_cd_extrema(wl, y, ht, ht_max, prominence)
+               for label, wl, y, ht in spectra}
+    return fig_to_png(cvs.figure_cd(spectra, extrema, ht_max, unit),
+                      close=True)
+
+
+@st.cache_data(show_spinner=False, ttl=CACHE_TTL or 60, max_entries=16)
+def curves_info(payload: bytes, separator: str, decimal: str,
+                encoding: str) -> dict:
+    """The extended information of a Jasco export, empty for any other."""
+    prepared = curves_prepare(payload, separator, decimal, encoding)
+    if cvs.detect_format(prepared) != "jasco":
+        return {}
+    return cvs.read_jasco(prepared)["info"]
+
+
+@st.cache_data(show_spinner=False, ttl=CACHE_TTL or 60, max_entries=32)
+def curves_melt(temperatures: tuple, signal: tuple, ht: tuple | None,
+                low: float, high: float, ht_max: float | None,
+                window: int) -> dict:
+    """The two-state fit and the derivative Tm of one melt, see
+    `curves.fit_melt`."""
+    return cvs.fit_melt(temperatures, signal, low=low, high=high, ht=ht,
+                        ht_max=ht_max, window=window)
+
+
+@st.cache_data(**_FIG_CACHE)
+def png_melt(melts: tuple, low: float, high: float, ht_max: float | None,
+             window: int, unit: str) -> bytes:
+    """``melts`` is a tuple of (label, temperatures, signal, ht or None)."""
+    fits = {label: curves_melt(t, y, ht, low, high, ht_max, window)
+            for label, t, y, ht in melts}
+    return fig_to_png(cvs.figure_melt(melts, fits, ht_max, unit), close=True)
+
+
+@st.cache_data(show_spinner=False, ttl=CACHE_TTL or 60, max_entries=64)
+def curves_fit_model(key: str, x: tuple, y: tuple, low: float,
+                     high: float) -> dict:
+    """One model of `curves.FIT_MODELS` on one dataset."""
+    return cvs.fit_model(key, x, y, low=low, high=high)
+
+
+@st.cache_data(**_FIG_CACHE)
+def png_fits(datasets: tuple, keys: tuple, low: float, high: float,
+             x_label: str, y_label: str) -> bytes:
+    """``datasets`` is a tuple of (label, x, y)."""
+    fits = {(label, key): curves_fit_model(key, x, y, low, high)
+            for label, x, y in datasets for key in keys}
+    return fig_to_png(cvs.figure_fits(datasets, fits, x_label, y_label),
                       close=True)

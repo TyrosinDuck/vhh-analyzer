@@ -46,7 +46,7 @@ from __future__ import annotations
 import dataclasses
 import importlib
 
-__version__ = "2026.12.07c"
+__version__ = "2026.12.07g"
 
 __all__ = [
     "BASES", "Constant", "NOT_SCIENTIFIC", "UNCLASSIFIED", "entries", "resolve", "value_text",
@@ -1446,6 +1446,104 @@ _REGISTRY = _REGISTRY + (
              source="A floor for very narrow lanes, chosen in the notebook "
                     "gel.py ports; inactive on the validation gel.",
              used_for="Gel quantification: every area."),
+
+    # Curves & spectra, December 2026.
+    Constant(key="curves_protein_nm", label="Absorbance: protein wavelength",
+             where=("curves", "PROTEIN_NM"), unit="nm", basis="standard",
+             source="The wavelength every protein absorbance ratio and "
+                    "A280 reading uses, near the absorption maximum of "
+                    "tryptophan and tyrosine side chains.",
+             used_for="Curves & spectra, UV absorbance: the A280 and "
+                      "the A280/A260 ratio."),
+    Constant(key="curves_nucleic_nm", label="Absorbance: nucleic acid "
+             "wavelength", where=("curves", "NUCLEIC_NM"), unit="nm",
+             basis="standard",
+             source="The wavelength every nucleic acid reading and purity "
+                    "ratio uses, near the absorption maximum of the bases.",
+             used_for="Curves & spectra, UV absorbance: the A260 and "
+                      "the A280/A260 ratio."),
+    Constant(key="curves_scatter_nm", label="Absorbance: default scatter "
+             "wavelength", where=("curves", "SCATTER_NM"), unit="nm",
+             basis="convention",
+             source="The laboratory's choice, December 2026. Protocols also "
+                    "read scattering at 320, 330 or 340 nm, further from the "
+                    "tail of tryptophan absorption; nothing fixes it at 310. "
+                    "A default only: the screen lets the user move it.",
+             used_for="Curves & spectra, UV absorbance: the scatter "
+                      "reading and the scatter-corrected ratio."),
+    Constant(key="curves_purity_ratio", label="Absorbance: A280/A260 "
+             "convention for a clean protein",
+             where=("curves", "PURITY_RATIO_MIN"), unit="ratio",
+             basis="convention",
+             source="The laboratory's convention, December 2026, with no "
+                    "published source found for it. The ratio a pure "
+                    "protein reaches depends on its tryptophan and tyrosine "
+                    "content, so a protein poor in both can sit under it "
+                    "while clean. A default only, editable on the screen.",
+             used_for="Curves & spectra, UV absorbance: the 'at or "
+                      "above / below' label. It changes no number."),
+    Constant(key="curves_cd_bands", label="CD: bands of reference secondary "
+             "structures", where=("curves", "CD_BANDS"),
+             unit="structure, sign, nm", basis="published",
+             source="",  # read from curves.CD_BANDS_SOURCE, see entries()
+             used_for="Curves & spectra, CD spectrum: the band each "
+                      "extremum is set beside, and the faint lines on the "
+                      "figure. It changes no extremum."),
+    Constant(key="curves_extremum_prominence", label="CD: smallest "
+             "extremum listed", where=("curves", "EXTREMUM_PROMINENCE"),
+             unit="fraction of the spectrum's range", basis="observed here",
+             source="Set on a single J-1500 spectrum of a VHH (four "
+                    "accumulations, 260 to 180 nm), December 2026, where "
+                    "0.05 missed the 217 nm minimum beside the deep band at "
+                    "186 nm and 0.03 found it. Not validated on any other "
+                    "spectrum; a default, adjustable on the screen.",
+             used_for="Curves & spectra, CD spectrum: which bumps are "
+                      "listed as maxima and minima."),
+    Constant(key="avogadro", label="Avogadro constant",
+             where=("curves", "AVOGADRO"), unit="mol-1", basis="published",
+             source="A defining constant of the SI, exact since the 2019 "
+                    "redefinition: NIST, CODATA recommended values of the "
+                    "fundamental physical constants 2022 (NIST SP 961).",
+             used_for="Curves & spectra, Thermal melt: the molar gas "
+                      "constant, its product with the Boltzmann constant."),
+    Constant(key="boltzmann", label="Boltzmann constant",
+             where=("curves", "BOLTZMANN"), unit="J K-1", basis="published",
+             source="A defining constant of the SI, exact since the 2019 "
+                    "redefinition: NIST, CODATA recommended values of the "
+                    "fundamental physical constants 2022 (NIST SP 961).",
+             used_for="Curves & spectra, Thermal melt: the molar gas "
+                      "constant, its product with the Avogadro constant."),
+    Constant(key="kelvin_offset", label="Zero degrees Celsius in kelvin",
+             where=("curves", "KELVIN_OFFSET"), unit="K", basis="standard",
+             source="Exact by the definition of the Celsius scale.",
+             used_for="Curves & spectra, Thermal melt: every temperature "
+                      "in the van 't Hoff equation, and a temperature column "
+                      "in kelvin shown in degrees Celsius."),
+    Constant(key="curves_melt_edges", label="Thermal melt: fractions "
+             "unfolded that bound the transition",
+             where=("curves", "MELT_EDGES"), unit="fraction unfolded",
+             basis="convention",
+             source="Ten and ninety per cent, the usual bounds of a "
+                    "transition; nothing fixes them there rather than at 5 "
+                    "and 95. They decide a note, that a baseline is not "
+                    "reached inside the range fitted, and change no number.",
+             used_for="Curves & spectra, Thermal melt: the two temperature "
+                      "columns and the baseline notes."),
+    Constant(key="curves_derivative_window", label="Thermal melt: width of "
+             "the derivative window", where=("curves", "DERIVATIVE_WINDOW"),
+             unit="points", basis="observed here",
+             source="Set on a single J-1500 ramp of a VHH at 203 nm (0.5 C "
+                    "steps, 145 points), December 2026, where 9 points gave "
+                    "a derivative with one clear peak, at 67.4 C beside a "
+                    "fitted Tm of 67.3 C. A default, adjustable on the "
+                    "screen.",
+             used_for="Curves & spectra, Thermal melt: the derivative Tm."),
+    Constant(key="curves_confidence", label="Thermal melt: confidence level "
+             "of the intervals", where=("curves", "CONFIDENCE"),
+             unit="probability", basis="convention",
+             source="The level most reports use.",
+             used_for="Curves & spectra, Thermal melt: the intervals on the "
+                      "Tm and the enthalpy."),
 )
 
 
@@ -1469,6 +1567,9 @@ def entries() -> list[Constant]:
     for entry in _REGISTRY:
         if entry.key == "atomic_weights":
             entry = dataclasses.replace(entry, source=bf.ATOMIC_WEIGHTS_SOURCE)
+        if entry.key == "curves_cd_bands":
+            import curves
+            entry = dataclasses.replace(entry, source=curves.CD_BANDS_SOURCE)
         out.append(entry)
 
     import gel
@@ -1525,6 +1626,15 @@ def entries() -> list[Constant]:
 # the register, labelled a convention, which is what most of the register is.
 
 NOT_SCIENTIFIC: dict[str, str] = {
+    "curves.FIT_MODELS": "the custom-fit models' equations are code, and the "
+                         "numbers in the entries are the optimiser's search "
+                         "bounds (zero for a rate, a width or a Hill "
+                         "coefficient, unbounded otherwise) and the clipping "
+                         "that keeps an exponential finite; a fit that "
+                         "reaches a bound is noted on the screen",
+    "curves.MAX_EVALUATIONS": "how much effort the optimiser may spend before "
+                              "a melt fit is reported as failed; a limit on "
+                              "time, not on the answer",
     # Guard rails. Each of these has a measurement behind it, recorded beside
     # the constant, but what it bounds is this app's memory and not biology.
     "af3.MAX_MEMBER_BYTES": "ceiling on what is read out of an uploaded "
