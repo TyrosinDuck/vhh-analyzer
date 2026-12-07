@@ -1627,3 +1627,86 @@ def test_the_manual_opens_on_the_whole_page_and_narrows_to_a_section():
 
     at.selectbox(key="manual_section").set_value(manual_screen.WHOLE).run()
     assert sum(len(m.value) for m in at.markdown) == whole_length
+
+
+GEL = "📏 Gel quantification"
+
+
+def _gel_tiff() -> bytes:
+    import io
+
+    import tifffile
+
+    from tests.test_gel import synthetic_gel
+
+    img, _ = synthetic_gel()
+    buf = io.BytesIO()
+    tifffile.imwrite(buf, img)
+    return buf.getvalue()
+
+
+def _walk(node):
+    yield node
+    for child in getattr(node, "children", {}).values():
+        yield from _walk(child)
+
+
+def _gel_images(app) -> int:
+    return sum(type(e).__name__ == "Image" for e in _walk(app.main))
+
+
+def test_the_gel_screen_runs_on_an_uploaded_image(app):
+    """Gel quantification, end to end on the synthetic gel of test_gel.py.
+
+    Upload, the number of wells and the empty lanes typed in, then the three
+    figures, the two tables and their downloads must appear, the bands table
+    must carry the band numbers the summary figure writes, and the 8-bit
+    warning must stay away from a 16-bit TIFF.
+    """
+    _goto(app, GEL)
+    _no_failure(app, "gel screen, empty")
+    app.file_uploader(key="gel_in").set_value(
+        [("synthetic.tif", _gel_tiff(), "image/tiff")]).run()
+    _no_failure(app, "gel screen, image loaded")
+    assert any("number of wells" in i.value for i in app.info)
+
+    app.session_state["gel_n_lanes"] = 15
+    app.session_state["gel_empty"] = "4, 5"
+    app.run()
+    _no_failure(app, "gel screen, analysed")
+    assert _gel_images(app) >= 3, "the three gel figures did not draw"
+    frames = [d.value for d in app.dataframe]
+    bands = next(f for f in frames if "band" in f.columns and "note" in f.columns)
+    assert list(bands.band) == list(range(1, len(bands) + 1))
+    assert 1 not in set(bands.lane)
+    assert not any("8-bit" in w.value for w in app.warning)
+    labels = [b.label for b in app.get("download_button")]
+    assert any("Bands" in label for label in labels)
+    assert any("Calibration" in label for label in labels)
+    assert any("PNG" in label for label in labels)
+
+
+def test_the_gel_and_its_settings_survive_a_visit_elsewhere(app):
+    """Leave the screen and come back: the image, the settings and therefore
+    the analysis are still there, as the Sanger screen's chromatograms are,
+    until the reader asks for the image to be forgotten."""
+    _goto(app, GEL)
+    app.file_uploader(key="gel_in").set_value(
+        [("synthetic.tif", _gel_tiff(), "image/tiff")]).run()
+    app.session_state["gel_n_lanes"] = 15
+    app.session_state["gel_empty"] = "4, 5"
+    app.run()
+    assert _gel_images(app) >= 3
+
+    _click(app, "🏠 Home")
+    _goto(app, GEL)
+    _no_failure(app, "gel screen, back from home")
+    assert any("still loaded" in i.value for i in app.info), \
+        "the kept image was not announced"
+    assert _gel_images(app) >= 3, "the analysis did not come back"
+    assert app.session_state["gel_n_lanes"] == 15
+
+    app.button(key="gel_kept_forget").click().run()
+    _no_failure(app, "gel screen, image forgotten")
+    assert _gel_images(app) == 0
+    assert any("No image yet" in i.value for i in app.info)

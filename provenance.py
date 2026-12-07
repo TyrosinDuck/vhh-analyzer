@@ -46,7 +46,7 @@ from __future__ import annotations
 import dataclasses
 import importlib
 
-__version__ = "2026.12.04b"
+__version__ = "2026.12.07c"
 
 __all__ = [
     "BASES", "Constant", "NOT_SCIENTIFIC", "UNCLASSIFIED", "entries", "resolve", "value_text",
@@ -1325,6 +1325,130 @@ _REGISTRY = (
 )
 
 
+# --- gel quantification ------------------------------------------------------
+# The notebook gel.py ports carried these inline. Its record says which gel it
+# was checked on and not whether each value was tuned on that gel or chosen
+# beforehand, so the source says exactly that rather than claim either.
+_GEL_ONE = ('the single gel the notebook was validated on in December 2026 (15 lanes, Pierce unstained marker, Coomassie, Bio-Rad Gel Doc EZ), imaged twice, as the raw 16-bit TIFF and as an 8-bit PNG export')
+_GEL_OBSERVED = "Value of the notebook gel.py ports, unchanged. Checked on " + _GEL_ONE + "; the record does not say whether it was tuned on that gel or set beforehand. Not validated on any other gel, stain or imager."
+
+def _gel_observed(key, label, attr, unit, used_for, note=""):
+    return Constant(key=key, label=label, where=("gel", attr), unit=unit,
+                    basis="observed here", source=_GEL_OBSERVED,
+                    used_for=used_for, note=note)
+
+
+_REGISTRY = _REGISTRY + (
+    _gel_observed("gel_detect_frac", "Gel: vertical zone searched for lanes "
+                  "and marker bands", "DETECT_FRAC", "fraction of the image "
+                  "height, top and bottom", "Gel quantification: where lanes and marker bands are looked "
+                  "for. Adjustable on the screen."),
+    _gel_observed("gel_top_margin", "Gel: analysed zone above the first "
+                  "marker band", "TOP_MARGIN", "median marker-band gaps",
+                  "Gel quantification: the top of the analysed "
+                  "zone. Adjustable on the screen."),
+    _gel_observed("gel_bottom_margin", "Gel: analysed zone below the last "
+                  "marker band", "BOTTOM_MARGIN", "median marker-band gaps",
+                  "Gel quantification: the bottom of the "
+                  "analysed zone, kept above the dye front. Adjustable on "
+                  "the screen."),
+    _gel_observed("gel_min_prom_sigma", "Gel: band detection threshold",
+                  "MIN_PROM_SIGMA", "multiples of the robust noise of the "
+                  "lane profile", "Gel quantification: which "
+                  "peaks count as bands. Adjustable on the screen."),
+    _gel_observed("gel_rolling_ball_factor", "Gel: rolling-ball radius",
+                  "ROLLING_BALL_FACTOR", "fraction of the lane spacing",
+                  "Gel quantification: the background "
+                  "subtracted before every area.",
+                  note="The rolling ball itself is scikit-image's, the "
+                       "algorithm ImageJ popularised; only the radius is "
+                       "this module's."),
+    _gel_observed("gel_half_width_fraction", "Gel: half-width of the strip "
+                  "integrated across a lane", "HALF_WIDTH_FRACTION",
+                  "fraction of the lane spacing", "Gel quantification: every area. The screen's lane width "
+                  "overrides it."),
+    _gel_observed("gel_half_window_fraction", "Gel: half-window along a lane "
+                  "for one band", "HALF_WINDOW_FRACTION", "fraction of the "
+                  "lane spacing", "Gel quantification: how far "
+                  "a band's integration may extend, and the minimum distance "
+                  "between two bands."),
+    _gel_observed("gel_lane_peak_min_rel", "Gel: weakest column peak used to "
+                  "place the lanes", "LANE_PEAK_MIN_REL", "fraction of the "
+                  "strongest column peak", "Gel quantification: the automatic lane grid."),
+    Constant(key="gel_min_rel_area", label="Gel: minimum band area kept",
+             where=("gel", "MIN_REL_AREA"), unit="fraction of the strongest "
+             "band of the gel", basis="convention",
+             source="Zero by default, which keeps every detection: the filter "
+                    "is off until a user sets it on the screen.",
+             used_for="Gel quantification: the band table."),
+    Constant(key="gel_faint_factor", label="Gel: a band under this multiple "
+             "of the noise reference is faint", where=("gel", "FAINT_FACTOR"),
+             unit="multiples of the largest area detected in the empty lanes",
+             basis="convention",
+             source="A round factor of the kind used for a detection limit, "
+                    "chosen in the notebook gel.py ports. It labels a band "
+                    "and removes nothing.",
+             used_for="Gel quantification: the 'faint' note "
+                      "and the orange marks on the summary figure."),
+    Constant(key="gel_ladder_edge", label="Gel: tolerance before a molecular "
+             "weight counts as extrapolated",
+             where=("gel", "LADDER_EDGE_TOLERANCE"),
+             unit="median marker-band gaps", basis="convention",
+             source="A quarter of a band gap beyond the first and last "
+                    "marker bands, chosen in the notebook gel.py ports. It "
+                    "decides a note, not the molecular weight.",
+             used_for="Gel quantification: the 'MW "
+                      "extrapolated' note."),
+    Constant(key="gel_marker_max_error", label="Gel: calibration error "
+             "above which the marker match is called doubtful",
+             where=("gel", "MARKER_MAX_ERROR_PCT"), unit="per cent of a "
+             "marker value", basis="convention",
+             source="A round figure, chosen when the marker check was added "
+                    "to gel.py, December 2026. Its only check is the single "
+                    "validation gel, whose correct match reaches 6.3 per "
+                    "cent on the TIFF: a value under that would call a "
+                    "correct calibration doubtful. No source fixes it at 10 "
+                    "rather than 8 or 15. A weak test, said on the screen: "
+                    "a wrong match often fits under it.",
+             used_for="Gel quantification: the warning that "
+                      "the marker match is doubtful. It changes no number."),
+    Constant(key="gel_marker_min_prominence", label="Gel: weakest peak "
+             "accepted as a marker band",
+             where=("gel", "MARKER_MIN_REL_PROMINENCE"),
+             unit="fraction of the median prominence of the chosen peaks",
+             basis="observed here",
+             source="Set on the single validation gel, December 2026, where "
+                    "the weakest real marker band sits at 0.50 of that "
+                    "median on both the TIFF and the PNG, and the strongest "
+                    "peak left out at 0.042 and 0.036. 0.2 is between the "
+                    "two with a factor of about 2.5 on one side and 5 on the "
+                    "other; a marker loaded very unevenly could fall under "
+                    "it.",
+             used_for="Gel quantification: the warning that "
+                      "the marker match is doubtful. It changes no number."),
+    Constant(key="gel_rolling_ball_min", label="Gel: smallest rolling-ball "
+             "radius", where=("gel", "ROLLING_BALL_MIN_RADIUS"), unit="px",
+             basis="convention",
+             source="A floor so that closely spaced lanes do not get a ball "
+                    "small enough to follow the bands themselves. Chosen in "
+                    "the notebook gel.py ports; on the validation gel the "
+                    "spacing-derived radius is above it and it plays no part.",
+             used_for="Gel quantification: the background."),
+    Constant(key="gel_min_half_width", label="Gel: narrowest integrated lane "
+             "strip, half-width", where=("gel", "MIN_HALF_WIDTH"), unit="px",
+             basis="convention",
+             source="A floor for very narrow lanes, chosen in the notebook "
+                    "gel.py ports; inactive on the validation gel.",
+             used_for="Gel quantification: every area."),
+    Constant(key="gel_min_half_window", label="Gel: shortest band window, "
+             "half-length", where=("gel", "MIN_HALF_WINDOW"), unit="px",
+             basis="convention",
+             source="A floor for very narrow lanes, chosen in the notebook "
+                    "gel.py ports; inactive on the validation gel.",
+             used_for="Gel quantification: every area."),
+)
+
+
 def entries() -> list[Constant]:
     """Every constant on the register, with the vendor reagents derived.
 
@@ -1346,6 +1470,23 @@ def entries() -> list[Constant]:
         if entry.key == "atomic_weights":
             entry = dataclasses.replace(entry, source=bf.ATOMIC_WEIGHTS_SOURCE)
         out.append(entry)
+
+    import gel
+
+    # The markers, like the reagents, are read from the table that holds them
+    # beside their source, so adding a marker adds a row here.
+    for name, ladder in gel.LADDERS.items():
+        out.append(Constant(
+            key=f"ladder:{name}",
+            label=f"{name}: molecular weights of the bands",
+            where=("gel", "LADDERS", name, "kda"),
+            unit="kDa, top of the gel to bottom",
+            basis="vendor",
+            source=ladder["source"],
+            used_for="Gel quantification: the marker preset "
+                     "and the molecular-weight calibration.",
+            note=ladder.get("note") or "",
+        ))
 
     for name, reagent in bn.REAGENTS.items():
         out.append(Constant(
@@ -1539,6 +1680,8 @@ NOT_SCIENTIFIC: dict[str, str] = {
     "session.fasta(width)": "characters per line of FASTA output",
     "sanger.quality_table(max_reads)": "how many reads the table shows at once",
     "sanger.plot_quality(max_reads)": "how many reads the figure draws at once",
+    "compute.png_gel(dpi)": "resolution of the rendered gel figure, in dots "
+        "per inch",
     "shell.fig_to_png(dpi)": "resolution of the rendered figure, in dots "
         "per inch",
     "specificity.polyreactivity(batch_size)": "how many sequences are scored "

@@ -40,6 +40,7 @@ import sabdab
 import sanger as sg
 import specificity as sp
 import af3
+import gel
 import buffers as bf
 import structure as stx
 import tnp
@@ -48,7 +49,7 @@ import vhh_core as vc
 
 from shell import CACHE_MAX_ENTRIES, CACHE_TTL, _FIG_CACHE, fig_to_png
 
-__version__ = "2026.12.04a"
+__version__ = "2026.12.07a"
 
 def _analyze(seqs: dict[str, str], ph: float, method: str):
     return vc.analyze(seqs, ph=ph, method=method)
@@ -948,3 +949,49 @@ def load_buffers_cached():
 @st.cache_data(show_spinner=False, ttl=CACHE_TTL or 60, max_entries=16)
 def gene_summary(seqs, gc_window, cluster_window):
     return cdn.summarise(seqs, gc_window=gc_window, cluster_window=cluster_window)
+
+
+# --------------------------------------------------------------------------- #
+# Gel quantification (Bench, Batch & QC)
+# --------------------------------------------------------------------------- #
+# Keyed on the file's bytes and name, never on the decoded array: hashing the
+# bytes is cheap and they are what the user handed over. The rolling-ball
+# background is cached apart from the rest because it is the slow step, about
+# 12 s on the 1392 x 1000 px validation TIFF here, and depends only on the
+# image, the polarity and the radius. Moving a detection threshold therefore
+# reuses it; changing the lane spacing, which sets the radius, does not.
+#
+# Few entries on purpose: one signal entry holds three float64 images, about
+# 33 MB for that TIFF, and the container may have 690 MB in all.
+
+@st.cache_data(show_spinner=False, ttl=CACHE_TTL or 60, max_entries=8)
+def gel_image_info(payload: bytes, name: str) -> tuple:
+    """Height, width and bit depth, for the screen's sliders and warning."""
+    arr, bits = gel.load_image(payload, name)
+    return arr.shape[0], arr.shape[1], bits
+
+
+@st.cache_data(show_spinner=False, ttl=CACHE_TTL or 60, max_entries=2)
+def gel_signal(payload: bytes, name: str, dark: bool, radius: int):
+    arr, _ = gel.load_image(payload, name)
+    return gel.signal_image(arr, dark, radius)
+
+
+@st.cache_data(show_spinner=False, ttl=CACHE_TTL or 60, max_entries=3)
+def gel_analysis(payload: bytes, name: str, params: gel.GelParams):
+    """The whole notebook on one image. Raises `gel.GelError` on parameters
+    that cannot work; a marker that does not match comes back in ``error``."""
+    arr, bits = gel.load_image(payload, name)
+    return gel.analyze(arr, bits, params,
+                       signal=lambda _a, dark, radius:
+                       gel_signal(payload, name, dark, radius))
+
+
+@st.cache_data(**_FIG_CACHE)
+def png_gel(payload: bytes, name: str, params: gel.GelParams, which: str,
+            dpi: int = 200) -> bytes:
+    """One of the three gel figures, drawn from the cached analysis."""
+    draw = {"lanes": gel.figure_lanes, "zone": gel.figure_zone,
+            "summary": gel.figure_summary}[which]
+    return fig_to_png(draw(gel_analysis(payload, name, params)), dpi=dpi,
+                      close=True)

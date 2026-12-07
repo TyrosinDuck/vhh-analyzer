@@ -56,8 +56,8 @@ the
 
 ## 2. Getting around
 
-The app opens on a home page with ten sections, sorted into three groups by
-the molecule they work on. The sidebar carries the same ten entries under the
+The app opens on a home page with eleven sections, sorted into three groups by
+the molecule they work on. The sidebar carries the same eleven entries under the
 same group titles, plus a **Home** button at the top and, below the divider,
 the **Manual** you are reading, the **Guides** (§2.2), a **Reference** screen
 and a **Provenance** register, available from every screen.
@@ -80,6 +80,7 @@ whole manual back. **Download (Markdown)** saves it as a file.
 | | 🧂 **Buffers & media** | what to weigh for a buffer or a medium, at any volume and concentration, with the hydrate you have |
 | | 🔲 **Plates & dilutions** | what to pipette for a dilution series, and which well holds what, as a sheet for the bench |
 | | 🦠 **Phage & panning** | the titre of a phage stock, how much of it a round of panning takes, and the report that leaves with a selection |
+| | 📏 **Gel quantification** | the lanes and bands of an SDS-PAGE gel image: molecular weights from the marker, relative areas, faint and saturated bands |
 | *no group*, below the divider | 🧭 **Guides** | a question, such as a Sanger screening, turned into the steps that answer it, §2.2 |
 | | 📐 **Reference** | the genetic code and the twenty amino acids, looked up rather than worked out |
 | | 🔎 **Provenance** | every constant the app computes with, what it is worth, and where it came from |
@@ -3461,6 +3462,177 @@ reason above. The two CSVs are for a machine: the grid, and one row per well.
 
 ---
 
+## 7c. Gel quantification
+
+The last section of the **Bench** group. It needs no sequence: its input is
+a gel image.
+
+Lanes, bands and their relative areas on an SDS-PAGE gel image, with each
+band's molecular weight read off the marker. It is the notebook this was
+developed in, `gel_quant.ipynb`, around which the screen puts the parameters,
+the control figures and the downloads, with two departures from it, both
+described below: the marker match is checked, and the noise reference is
+measured on the empty lanes. The lanes, the calibration and every band's
+position and area are the notebook's. The code is `gel.py` and can be
+imported from a notebook like the other modules.
+
+**The image.** Best is the raw 16-bit TIFF from the imager (in Image Lab,
+*Export for Analysis*). An 8-bit PNG or JPEG is accepted, with a warning: it
+has 256 grey levels where the TIFF has 65536, and its darkest bands are far
+more likely to saturate. Colour images are averaged to grey. The file is read
+in your session and not kept.
+
+**What you give.** The number of wells, marker included and empty wells
+included, because the lane grid is fitted with exactly that number. The marker
+lane, counted from 1 on the left. The empty lanes, if any. The marker, from a
+list of two, or typed by hand:
+
+| Marker | Bands (kDa), top to bottom |
+|---|---|
+| Pierce Unstained Protein MW Marker (Thermo 26610) | 116, 66.2, 45, 35, 25, 18.4, 14.4 |
+| PageRuler Plus Prestained Protein Ladder (Thermo 26619) | 250, 130, 100, 70, 55, 35, 25, 15, 10 |
+
+Both lists were checked against the manufacturer's product page, which the
+provenance register cites. The prestained values are **apparent** molecular
+weights: the manufacturer states that the dye shifts mobility, that the values
+were calibrated in the Tris-glycine Laemmli system, and that mobility may
+differ in other buffer and gel systems. The values are editable, and that is
+how you deal with a marker band that ran off the gel or sits outside the
+analysed zone: remove it from the list, since the marker search looks for
+exactly as many bands as there are values. A colour image of a prestained
+marker is averaged to grey like any other; the colours play no part.
+
+The parameters sit in a form and nothing is recomputed until **Analyse** is
+pressed. The first analysis of an image takes several seconds (about 12 s for
+a 1392 x 1000 px TIFF here), most of it the background; changing a detection
+threshold afterwards reuses it, changing anything that moves the lanes does
+not.
+
+**How it works**, in the notebook's order:
+
+1. Polarity, dark bands on a light background or the reverse, read from the
+   skew of the residuals after a median filter, or set by hand.
+2. Lanes. A filter keeps horizontal structures (bands) and drops vertical ones
+   (the gel edges), its column profile is searched for peaks, and a grid of
+   evenly spaced lanes is fitted to those peaks. A lane with no clear band is
+   placed by interpolation between its neighbours and drawn dashed.
+3. Background, by a rolling ball (scikit-image's) whose radius is 0.8 times the
+   lane spacing, never under 15 px.
+4. The marker: the most prominent peaks of the marker lane, as many as there
+   are values, or the positions you type in, then log10(MW) against Rf fitted
+   by a polynomial of order 2 (order 1 with fewer than four bands). The
+   analysed zone runs from 0.8 band gaps above the first marker band to 0.7
+   below the last. The match is then checked, see *The marker check* below.
+5. Bands. Each lane is integrated over a strip 56 per cent of the lane spacing
+   wide; a peak is a band when its prominence exceeds 20 times the robust noise
+   of that lane's profile; its area is integrated above a straight baseline
+   drawn between the minima on either side.
+
+**Check the two control figures before reading any number.** The first shows
+the lane grid: every rectangle should sit on a lane. If one does not, the
+detected centres are listed under the figure; paste them into *Lane centres*
+in the advanced settings, correct the wrong one, and analyse again. The second
+shows the zone actually analysed, with the peaks taken as marker bands marked
+in orange and labelled in kDa; a band outside the zone is not looked for. A
+wrong grid gives wrong numbers with no other sign.
+
+**The marker check.** The most prominent peaks are taken as the marker bands,
+and nothing in the notebook noticed when one of them was not. The match is now
+called **doubtful**, with the reason, when either of two things holds:
+
+- a chosen peak is less than 0.2 times as prominent as the median of the
+  chosen peaks, which is what a noise peak standing in for a marker band
+  outside the zone looks like. On the validation gel the weakest real marker
+  band sits at 0.50 of that median and the strongest peak left out at 0.04. A
+  real marker band that is very faint is flagged the same way, and the
+  message says it may be that;
+- the calibration misses a marker value by more than 10 per cent.
+
+Nothing is changed automatically: the remedy is yours, removing from the list
+the marker values that are not in the zone, moving the detection zone, or
+typing the positions. The matched positions are listed under the zone figure;
+paste them into *Marker band positions* in the advanced settings and correct
+the wrong one, the same way as the lane centres.
+
+The second test is weak, and the screen says so. A polynomial of order 2 in
+log MW fits almost any descending series of peaks, so a wrong match often
+stays under 10 per cent: a noise peak in place of a band outside the zone did,
+at 6.1 per cent, in the tests. An automatic re-match on the best fit was tried
+and dropped for the same reason, since on a synthetic gel it picked the wrong
+bands at 4.5 per cent. **A spot as strong as a band, standing in for a faint
+marker band, can pass both tests**: the orange marks are the check that
+catches it.
+
+**What comes out.**
+
+| Column | What it is |
+|---|---|
+| band | the number written beside the band on the summary figure |
+| lane | counted from 1 on the left |
+| y_px | the band's peak, in pixels from the top of the image |
+| Rf | position within the analysed zone, 0 at its top and 1 at its bottom |
+| MW_kDa | **derived** from the marker calibration, not measured |
+| area | relative, in **arbitrary units**: comparable between bands of the same image |
+| saturated_px | pixels at the extreme value inside the band's window |
+| pct_lane | the band's share of the area of every band detected in its lane |
+| note | empty lane, MW extrapolated, faint, saturated |
+
+A band is noted **outside the marker range** when it sits more than a quarter
+of a band gap beyond the first or last marker band; its molecular weight is
+then an extrapolation of the fit. It is noted **faint** when its area is under
+twice the noise reference.
+
+The **noise reference** is measured on the empty lanes themselves: every bump
+of their profiles inside the analysed zone is integrated exactly as a band
+would be, and the largest area is the reference. It does not depend on the
+detection threshold. The notebook took instead the largest area among the
+bands *detected* in the empty lanes, which does: with a high threshold, or on
+a clean gel, nothing was detected, the reference was zero and no band could be
+faint. The screen shows both. The new one is never below the old, so more
+bands are called faint: on the validation gel, nine instead of six on the TIFF
+(3916 against 3340) and three instead of none on the PNG (501 against 0). With
+no empty lane declared there is no reference and nothing is called faint. It is noted **saturated** when any pixel in its window is at
+the extreme value, and its area is then underestimated; the screen also says
+so above the table. The summary figure draws clear bands in cyan, faint ones in
+orange and saturated ones in red, each with its number. It leaves out the empty
+lanes and bands under the noise reference; the table lists every detection.
+
+The calibration table, the bands table and the 300 dpi summary figure are each
+downloadable. The calibration table's error column is the check on the marker
+match: the most prominent peaks are taken as the marker bands, so a zone that
+misses a marker band but holds enough other peaks is matched to the wrong ones
+rather than refused, and the errors are where that shows.
+
+**What it does not do**, each a known limit of the method rather than a bug:
+
+- **Areas are relative.** There is no standard curve, so an area is not a mass
+  and a ratio of areas is not a ratio of amounts unless the stain responds
+  linearly over that range, which this screen does not check.
+- **Smiling is not corrected.** The calibration comes from the marker lane
+  alone, so on a gel that ran unevenly a lane far from the marker gets a
+  shifted molecular weight.
+- **The marker check can be fooled**, as described above. The orange marks
+  are the check that counts.
+- **No quantity.** Absolute quantification would need a standard series on
+  the gel, which this screen does not use.
+- **One gel.** The tuning values (the detection zone, the margins, the
+  threshold, the rolling-ball and strip fractions, the marker prominence
+  ratio) were checked on a single gel, imaged as a 16-bit TIFF and as an 8-bit
+  PNG, and are registered as *observed here* in the provenance register.
+  Another imager, stain or gel format is untested.
+
+### 7c.1 Leaving the screen and coming back
+
+The uploaded image and every setting stay as they were when you leave this
+screen and come back to it, so the analysis is there again without uploading
+anything. The uploader itself shows empty, because Streamlit redraws it that
+way; a note above the settings names the image still loaded, with a **Forget
+this image** button. Uploading another image replaces it. The image is kept
+where the rest of your session is, in the server's memory, until the browser
+tab's session ends (§13), the same way as the Sanger chromatograms (§8.1d).
+
+---
+
 ## 8. Sanger sequencing
 
 ### 8.1 What it does
@@ -4575,10 +4747,12 @@ or sent to a third party**. They are processed in the server's memory.
 
 What you give a screen is also kept in your browser session while you move
 between screens, so that coming back to a screen finds it as you left it: the
-analysis input, the Sanger chromatograms and their names, and the settings and
-numbers typed on every screen (§2). It is in the server's memory, it belongs to
-your session only, and it ends with the session, which closing or reloading the
-tab does. The Sanger screen also has a **Forget these files** button (§8.1d).
+analysis input, the Sanger chromatograms and their names, the gel image, and
+the settings and numbers typed on every screen (§2). It is in the server's
+memory, it belongs to your session only, and it ends with the session, which
+closing or reloading the tab does. The Sanger screen also has a **Forget these
+files** button (§8.1d), and the gel screen a **Forget this image** button
+(§7c.1).
 
 Results are held in a short-lived cache (10 minutes, 8 entries for analyses,
 with per-item caps elsewhere) which exists only to keep the controls

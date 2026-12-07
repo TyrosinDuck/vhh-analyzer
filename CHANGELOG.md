@@ -14,6 +14,52 @@ Each release is archived on Zenodo and gets a DOI of its own. The DOI in
 the exact code that produced a result, use the version DOI of the release you
 ran, from its Zenodo record.
 
+## [Unreleased]
+
+### Added
+
+- **Gel quantification**, a new section, the fifth of the Bench group. Upload
+  an SDS-PAGE gel image (16-bit TIFF preferred, 8-bit PNG or JPEG accepted
+  with a warning), give the number of wells, and get the lanes, the marker
+  calibration (log10 MW against Rf, order 2), every band with its derived
+  molecular weight, its relative area and its share of the lane, notes for
+  faint, saturated and extrapolated bands, and a summary figure in which every
+  band carries the number it has in the table. Two control figures, the lane
+  grid and the analysed zone, come first, because a wrong grid gives wrong
+  numbers with no other sign. Two marker presets, Pierce Unstained (Thermo
+  26610) and PageRuler Plus Prestained (Thermo 26619), checked against the
+  manufacturer's pages; any other is typed in. The prestained preset says that
+  its weights are apparent. The image and every setting are kept for the
+  session, so leaving the screen and coming back finds the analysis as it was,
+  as the Sanger screen keeps its chromatograms; a **Forget this image** button
+  clears it.
+- `gel.py`, the algorithm, ported from the notebook `gel_quant.ipynb` and
+  importable from a notebook. The lanes, the calibration and every band's
+  position and area are the notebook's, checked by reproducing its output on
+  a single gel, imaged as a 16-bit TIFF and as an 8-bit PNG: the same lane
+  centres, calibration, band table (23 and 18 bands outside the empty lanes)
+  and saturated lanes (8, 9 and 12 on the PNG). That gel is not in the
+  repository; `tests/test_gel.py` checks the module on synthetic gels with
+  known lanes, bands and amounts, and runs the validation when the image is
+  given through `GEL_VALIDATION_TIFF` and `GEL_VALIDATION_PNG`.
+- Two departures from the notebook. **The marker match is checked**: called
+  doubtful, with the reason, when a chosen peak looks like noise (under 0.2
+  of the median prominence) or the calibration misses a marker value by more
+  than 10 per cent, and the marker positions can be typed in. Nothing is
+  re-matched automatically: a re-match on the best fit was tried and picked
+  the wrong bands on a synthetic gel at 4.5 per cent error. **The noise
+  reference is measured on the empty lanes' profiles** rather than taken from
+  the bands detected in them, so it no longer vanishes at a high threshold.
+  On the validation gel it is 3916 against the notebook's 3340 on the TIFF,
+  501 against 0 on the PNG, and nine and three bands are called faint where
+  the notebook called six and none. Both references are shown.
+- Eighteen constants on the provenance register: the two markers (vendor),
+  nine values observed on that single gel (observed here) and seven
+  thresholds and floors (convention).
+- Dependencies `scikit-image`, for the rolling-ball background, and
+  `tifffile`, for 16-bit TIFF. They bring `imageio`, `lazy-loader` and
+  `networkx` into the lock.
+
 ## [1.2.0], 2026-12-04
 
 A release of corrections. An independent audit of commit `864f1ac`, run in

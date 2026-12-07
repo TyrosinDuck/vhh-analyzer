@@ -76,6 +76,7 @@ try:
     import codons
     import compute
     import constructs
+    import gel
     import generator
     import guides
     import library
@@ -99,6 +100,7 @@ try:
     import sections.bench
     import sections.buffers
     import sections.cloning
+    import sections.gel
     import sections.genes
     import sections.guides
     import sections.home
@@ -129,14 +131,15 @@ st.set_page_config(page_title=APP_NAME, page_icon=APP_ICON, layout="wide")
 # AttributeError; this turns that into a message naming the stale file.
 REQUIRED_MODULES = {"vhh_core": "2026.12.04a", "sanger": "2026.12.01c",
                     "session": "2026.11.24a",
-                    "provenance": "2026.12.04b",
+                    "provenance": "2026.12.07c",
                     "sections.provenance": "2026.12.03a",
                     "cloning": "2026.12.04b", "generator": "2026.12.04a",
                     "constructs": "2026.11.23a",
+                    "gel": "2026.12.07b",
                     "repertoire": "2026.12.04a",
                     "triage": "2026.12.04a", "ranking": "2026.11.17a", "codons": "2026.11.17a",
                     "library": "2026.11.13b", "structure": "2026.12.04a",
-                    "shell": "2026.12.04a", "compute": "2026.12.04a",
+                    "shell": "2026.12.07b", "compute": "2026.12.07a",
                     "af3": "2026.11.17a",
                     "demo": "2026.11.16a",
                     "reference": "2026.11.12a",
@@ -154,10 +157,11 @@ REQUIRED_MODULES = {"vhh_core": "2026.12.04a", "sanger": "2026.12.01c",
                     "sections.reference": "2026.12.03a",
                     "bench": "2026.11.23a",
                     "sections.cloning": "2026.12.04b",
+                    "sections.gel": "2026.12.07a",
                     "sections.genes": "2026.12.04a",
                     "guides": "2026.11.24c",
                     "sections.guides": "2026.12.01a",
-                    "sections.home": "2026.12.03a",
+                    "sections.home": "2026.12.07a",
                     "sections.library": "2026.12.01a",
                     "sections.manual": "2026.12.03a",
                     "sections.sequencing": "2026.12.01b",

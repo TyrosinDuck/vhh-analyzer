@@ -25,3 +25,7 @@ py3Dmol>=2.0
 # ANARCI needs the HMMER binary, which comes from packages.txt.
 # Remove this line (and packages.txt) to run with the regex annotator only.
 anarci>=2024.0
+# Gel quantification (Bench, Gel quantification): the rolling-ball background,
+# from skimage.restoration, and 16-bit TIFF reading, from tifffile.
+scikit-image>=0.22
+tifffile>=2023.1

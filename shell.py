@@ -34,7 +34,7 @@ import structure as stx
 import triage as tg
 import vhh_core as vc
 
-__version__ = "2026.12.04a"
+__version__ = "2026.12.07b"
 
 EXAMPLE = """>caplacizumab
 EVQLVESGGGLVQPGGSLRLSCAASGRTFSYNPMGWFRQAPGKGRELVAAISRTGGSTYYPDSVEG
@@ -72,7 +72,7 @@ RELEASE = "1.2.0"
 # re-imported on every reboot, so a computed date would change without the
 # code changing, and the one question this line has to answer, which build am
 # I looking at, would get a different answer each morning.
-BUILD = "20261204"
+BUILD = "20261207"
 
 # Names that can appear inside data/ without being part of the app: caches an
 # interpreter writes, and the file macOS leaves in every folder it has looked
@@ -869,6 +869,13 @@ SECTIONS = {
               "much stock a round takes, the enrichment that comes back out, "
               "and the one-page report that leaves with a selection.",
               "Bench"),
+    "gel": ("📏", "Gel quantification",
+            "The lanes and bands of an SDS-PAGE gel image: each band's "
+            "molecular weight read off the marker, its area relative to the "
+            "others, and notes for the faint, saturated and extrapolated "
+            "ones, with control figures that show where the lanes and the "
+            "marker were placed.",
+            "Bench"),
 }
 
 # The screens that belong to no group: what you consult rather than what

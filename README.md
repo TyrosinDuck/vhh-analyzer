@@ -103,6 +103,7 @@ a fresh export and rerunning that script.
 | `sections/buffers.py` | the Buffers & media screen |
 | `sections/phage.py` | the Phage & panning screen |
 | `sections/plates.py` | the Plates & dilutions screen |
+| `sections/gel.py` | the Gel quantification screen |
 | `sections/cloning.py` | the In-silico cloning screen |
 | `sections/genes.py` | the Gene diagnosis screen |
 | `sections/sequencing.py` | the Sanger screen |
@@ -115,7 +116,7 @@ a fresh export and rerunning that script.
 Plus the science, which the screens only arrange: `vhh_core.py`, `cloning.py`,
 `structure.py`, `codons.py`, `bench.py`, `buffers.py`, `repertoire.py`,
 `sanger.py`, `generator.py`, `constructs.py`, `triage.py`, `ranking.py`,
-`plates.py`,
+`plates.py`, `gel.py`,
 `specificity.py`, `tnp.py`, `sabdab.py`, `library.py`, `reference.py`,
 `af3.py`. Plus four files that describe the app rather than
 compute with it: `session.py`, which writes the inputs of a run to a file so
@@ -193,6 +194,7 @@ getting around and one section each after that.
 |  | **🧂 Buffers & media** | What to weigh for a buffer or a medium at any volume and concentration factor, with the hydrate of each salt you actually have: the mass follows from its formula. The recipes are the laboratory's own, kept in the repository. |
 |  | **🔲 Plates & dilutions** | What to pipette for a dilution series, with the carry-over that a series by transfer needs and that is invisible when it is forgotten, and a plate map that says which well holds what. Neither needs a sequence. |
 |  | **🦠 Phage & panning** | The phage stocks that go into each round of panning: the titre from an A260, by two routes shown side by side, how much stock a round takes, the enrichment that comes back out, and the one-page report that leaves with a selection. |
+|  | **📏 Gel quantification** | The lanes and bands of an SDS-PAGE gel image: each band's molecular weight read off the marker, its area relative to the others, and notes for the faint, saturated and extrapolated ones, with control figures that show where the lanes and the marker were placed. |
 
 <!-- /generated: sections -->
 
