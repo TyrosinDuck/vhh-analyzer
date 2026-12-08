@@ -13,6 +13,8 @@ independent calculation rather than with my own.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 import bench
@@ -500,6 +502,83 @@ class TestBatchSheet:
         assert "not a certificate of analysis" in text, \
             "the sheet must not be mistakable for a regulated document"
         assert "theoretical" in text
+
+    def test_the_fullest_sheet_still_fits_on_one_page(self, tmp_path):
+        """Every reading, a measured mass and all four derived values, with
+        every free-text field filled. The lot line, the legend and the page
+        foot added on 2026-12-08 took room from the blocks; this is the case
+        that fails first if they take too much."""
+        import pypdf
+
+        fields = {key: f"{label} value" for key, label, _default, _help
+                  in bench.BATCH_FIELDS}
+        fields["lot"] = "JV-2026-014"
+        sheet = bench.batch_sheet(
+            "NbTest", VHH, PROPERTIES,
+            measured={"a280": 0.512, "dilution": 10.0, "path_cm": 1.0,
+                      "volume_ul": 1500.0, "measured_da": 13088.1},
+            fields=fields)
+        assert len(sheet["derived"]) == 4
+        path = bench.build_batch_pdf(tmp_path / "full.pdf", sheet,
+                                     version="1.0.0",
+                                     doi="10.5281/zenodo.23742269")
+        assert len(pypdf.PdfReader(str(path)).pages) == 1
+
+    def test_the_sheet_names_the_kind_of_every_number(self, tmp_path):
+        """The legend under the title, the lot as its own line, and a kind
+        added only to the headings that do not already say it."""
+        import pypdf
+
+        sheet = bench.batch_sheet("NbTest", VHH, PROPERTIES,
+                                  measured={"a280": 0.512},
+                                  fields={"lot": "JV-2026-014"})
+        path = bench.build_batch_pdf(tmp_path / "batch.pdf", sheet,
+                                     version="1.0.0")
+        text = pypdf.PdfReader(str(path)).pages[0].extract_text()
+        assert "Lot JV-2026-014" in text
+        for word in ("Measured", "Derived", "Theoretical"):
+            assert f"{word}:" in text, word
+        assert "WRITTEN DOWN" in text and "THEORETICAL" in text
+        assert "MEASURED" not in text, "the Measured heading says it already"
+        assert "DERIVED" not in text, "so does Derived from both"
+        assert "Generated " in text and "VHH tool box 1.0.0" in text
+
+    def test_a_long_note_wraps_instead_of_running_off_the_page(self, tmp_path):
+        """A note was drawn on one line and cut at the page edge, silently.
+        Text past the edge is still in the PDF's content and comes out of a
+        text extraction, so the test looks at where the words are drawn: a
+        wrapped note starts and ends on different lines."""
+        import pypdf
+
+        note = ("Eluted in two fractions, the second pooled after SDS-PAGE "
+                "showed a faint band at 25 kDa that we did not keep.")
+        sheet = bench.batch_sheet("Nb <1> & co", VHH, PROPERTIES,
+                                  measured={"a280": 0.5},
+                                  fields={"lot": "L1 <A&B>", "notes": note})
+        path = bench.build_batch_pdf(tmp_path / "notes.pdf", sheet)
+        page = pypdf.PdfReader(str(path)).pages[0]
+        heights = {}
+
+        def visit(text, _cm, tm, _font, _size):
+            for word in ("Eluted", "keep."):
+                if word in text:
+                    heights[word] = round(tm[5], 1)
+
+        page.extract_text(visitor_text=visit)
+        assert set(heights) == {"Eluted", "keep."}
+        assert heights["Eluted"] != heights["keep."], "the note did not wrap"
+        text = " ".join(page.extract_text().split())
+        assert "we did not keep." in text
+        assert "Lot L1 <A&B>" in text, "markup characters are escaped"
+        assert "Batch sheet: Nb <1> & co" in text
+
+    def test_every_kind_has_a_word_and_a_light_tint(self):
+        for kind, (word, tint) in bench.BATCH_PDF_KINDS.items():
+            assert word, kind
+            assert re.fullmatch(r"#[0-9a-f]{6}", tint), kind
+            # Light enough that the black label text on it stays readable.
+            red, green, blue = (int(tint[i:i + 2], 16) for i in (1, 3, 5))
+            assert min(red, green, blue) >= 0xd0, kind
 
 
 # --------------------------------------------------------------------------

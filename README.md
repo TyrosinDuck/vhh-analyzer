@@ -173,9 +173,10 @@ and
 
 ## Layout
 
-The app opens on a home page with nine sections in three groups, Protein,
-DNA and Bench, also reachable from the sidebar, which carries a **Home**
-button on every screen. The table below is generated from `shell.SECTIONS`,
+The app opens on a home page with twelve sections in four groups, Protein,
+DNA, Bench and Analytics, also reachable from the sidebar, which carries a
+**Home** button on every screen and folds each group away, opening only the
+group of the screen you are on. The table below is generated from `shell.SECTIONS`,
 which is also what the home page cards and the sidebar read, by
 `python tools/readme_sections.py`; a test fails when it is stale, so do not
 edit it by hand. Every screen is documented at length in `MANUAL.md`, §2 for
@@ -191,10 +192,10 @@ getting around and one section each after that.
 | **DNA** | **🧪 Sanger sequencing** | Upload .ab1 chromatograms from a screening run, extract the VHH sequences from the expression cassette, spot frameshifts and duplicates, then send the clones you want to the analysis. |
 |  | **🔧 Gene diagnosis** | Paste coding sequences that are already in a plasmid and ask what might be wrong with them: frame and stop checks, documented rare codons and their clusters, GC stretches, plus synonymous swaps that lower GC without touching the protein. |
 |  | **🧬 In-silico cloning** | Load a backbone and an insert, and get the restriction enzymes that open the vector in the right place without cutting the VHH, plus which of your primers actually bind. |
-| **Bench** | **⚗️ Batch & QC** | The arithmetic between a purified protein and the next experiment: concentration from a measured A280, whether the measured mass is the protein you think it is, how much labelling reagent to add, what each purification step recovered, and the batch sheet that leaves with the tube. |
-|  | **🧂 Buffers & media** | What to weigh for a buffer or a medium at any volume and concentration factor, with the hydrate of each salt you actually have: the mass follows from its formula. The recipes are the laboratory's own, kept in the repository. |
+| **Bench** | **🧂 Buffers & media** | What to weigh for a buffer or a medium at any volume and concentration factor, with the hydrate of each salt you actually have: the mass follows from its formula. The recipes are the laboratory's own, kept in the repository. |
 |  | **🔲 Plates & dilutions** | What to pipette for a dilution series, with the carry-over that a series by transfer needs and that is invisible when it is forgotten, and a plate map that says which well holds what. Neither needs a sequence. |
 |  | **🦠 Phage & panning** | The phage stocks that go into each round of panning: the titre from an A260, by two routes shown side by side, how much stock a round takes, the enrichment that comes back out, and the one-page report that leaves with a selection. |
+| **Analytics** | **⚗️ Batch & QC** | The arithmetic between a purified protein and the next experiment: concentration from a measured A280, whether the measured mass is the protein you think it is, how much labelling reagent to add, what each purification step recovered, and the batch sheet that leaves with the tube. |
 |  | **📏 Gel quantification** | The lanes and bands of an SDS-PAGE gel image: each band's molecular weight read off the marker, its area relative to the others, and notes for the faint, saturated and extrapolated ones, with control figures that show where the lanes and the marker were placed. |
 |  | **📈 Curves & spectra** | Spectra, ramps and any x, y data exported as text, one or several side by side, each in its own colour on the figure and in the table: a UV absorbance spectrum read at 260, 280 and a scatter wavelength, a far-UV CD spectrum with its extrema beside the bands of reference secondary structures, a thermal melt by CD fitted and normalised, and a fit to a model of a fixed list. Example files for each. |
 

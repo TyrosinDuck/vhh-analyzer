@@ -2,7 +2,7 @@
 Navigation tests, the grouping of the sections.
 
 The home page, the sidebar and the flow diagram all group the sections into
-Protein, DNA and Bench, and all three tint a group with the same colour. None
+Protein, DNA, Bench and Analytics, and all three tint a group with the same colour. None
 of them stores that grouping: each derives it from `shell.SECTIONS`, where
 every section names its own group, through `shell.sections_by_group()`. What
 these tests guard is that derivation, because its failure mode is silent: a
@@ -39,7 +39,8 @@ def test_groups_come_in_the_declared_order_and_none_is_empty():
 
 
 def test_the_agreed_grouping():
-    """The grouping itself, as decided: by the molecule a section works on.
+    """The grouping itself, as decided: by what a section works on. Bench
+    and Analytics were one group of six until 2026-12-08.
 
     Pinned because it is a design decision rather than something derivable,
     so a change to it should be deliberate and show up as a failing test.
@@ -47,8 +48,15 @@ def test_the_agreed_grouping():
     assert shell.sections_by_group() == {
         "Protein": ["analysis", "structure", "library"],
         "DNA": ["sequencing", "genes", "cloning"],
-        "Bench": ["bench", "buffers", "plates", "phage", "gel", "curves"],
+        "Bench": ["buffers", "plates", "phage"],
+        "Analytics": ["bench", "gel", "curves"],
     }
+
+
+def test_the_home_page_has_no_group_left_without_a_partner():
+    """The home page draws the groups two per row; an odd count leaves the
+    last one alone at full width, which is what splitting Bench fixed."""
+    assert len(shell.sections_by_group()) % 2 == 0
 
 
 def test_a_misspelt_group_raises_instead_of_hiding_the_section(monkeypatch):
@@ -173,7 +181,8 @@ def test_the_view_bar_text_is_readable_on_every_screen_colour():
         assert shell.contrast_ratio(colour, shell.BUTTON_TEXT) >= 4.5, colour
 
 
-@pytest.mark.parametrize("colour", ["#4c72b0", "#438452", "#bb5b25"])
+@pytest.mark.parametrize("colour", ["#4c72b0", "#438452", "#bb5b25",
+                                    "#7c6cb0"])
 def test_navigation_css_styles_each_level_in_the_given_colour(colour):
     css = shell.navigation_css(colour)
     assert css.startswith("<style>") and css.endswith("</style>")
@@ -224,3 +233,41 @@ def test_view_bar_keeps_the_radio_key():
     assert at.radio(key="demo_view").value == "One"
     at.radio(key="demo_view").set_value("Two").run()
     assert at.radio(key="demo_view").value == "Two"
+
+
+# --------------------------------------------------------------------------- #
+# The sidebar: one folding block per group
+# --------------------------------------------------------------------------- #
+
+
+def test_only_the_current_screens_group_is_open_on_arrival():
+    for key, (*_rest, group) in shell.SECTIONS.items():
+        state = shell.sidebar_groups_open(key)
+        assert list(state) == list(shell.sections_by_group())
+        assert [name for name, is_open in state.items() if is_open] == [group]
+
+
+def test_the_home_page_and_the_utilities_open_no_group():
+    for screen in [shell.HOME, *shell.UTILITIES]:
+        assert shell.screen_group(screen) is None
+        assert not any(shell.sidebar_groups_open(screen).values()), screen
+
+
+def test_the_sidebar_css_edges_every_group_in_its_colour():
+    css = shell.sidebar_group_css()
+    assert css.startswith("<style>") and css.endswith("</style>")
+    for name in shell.sections_by_group():
+        colour = shell.GROUPS[name][0]
+        assert (f".st-key-{shell.sidebar_group_key(name)} details"
+                f"{{border-left:5px solid {colour}}}") in css
+    assert "emotion" not in css
+
+
+def test_the_router_rewrites_the_sidebar_only_on_a_change_of_screen():
+    """Rewriting the open state on every run would close a group the user
+    had just opened by hand, on the rerun that opening it triggers."""
+    source = (ROOT / "app.py").read_text()
+    assert ('if st.session_state.get("_drawn_screen") != section:\n'
+            "        for group, is_open in shell.sidebar_groups_open(section)"
+            ) in source
+    assert 'on_change="rerun"' in source

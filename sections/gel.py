@@ -1,7 +1,7 @@
 """
 sections.gel - lanes, bands and relative band areas on an SDS-PAGE gel image.
 
-Its own section of the Bench group rather than a view of Batch & QC: it needs
+Its own section of the Analytics group rather than a view of Batch & QC: it needs
 no sequence, and its input is an image the user comes back to while checking
 the numbers, which a view among nine calculators made awkward to reach. The
 algorithm lives in `gel.py`, importable from a notebook, and the cached calls
@@ -18,7 +18,7 @@ import gel
 from compute import gel_analysis, gel_image_info, png_gel
 from shell import FIT, SECTIONS, Settings, data_download, kept, usage_prompt
 
-__version__ = "2026.12.07a"
+__version__ = "2026.12.08a"
 
 
 # Where the uploaded image is kept between visits to this screen, as a

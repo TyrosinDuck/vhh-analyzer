@@ -1,7 +1,7 @@
 """
 sections.curves - spectra from instrument exports, side by side.
 
-A section of the Bench group: what comes off an instrument after the tube has
+A section of the Analytics group: what comes off an instrument after the tube has
 been measured. Four views, a UV absorbance spectrum, a far-UV CD spectrum,
 a thermal melt followed by CD and a custom fit of any x, y data to a model
 of a fixed list, each taking one file or several, drawn together and read into one table,
@@ -35,7 +35,7 @@ from compute import (curves_cd_extrema, curves_fit_model, curves_info,
 from shell import (FIT, SECTIONS, Settings, data_download, go_to, kept,
                    usage_prompt, view_bar)
 
-__version__ = "2026.12.07d"
+__version__ = "2026.12.08a"
 
 V_UV = "🌈 UV absorbance"
 V_CD = "🌀 CD spectrum"

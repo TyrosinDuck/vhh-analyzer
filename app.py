@@ -114,8 +114,8 @@ try:
     import sections.structure
     from shell import (APP_ICON, APP_NAME, CACHE_MAX_ENTRIES, CACHE_TTL, FIT,
                        HOME, SECTIONS, Settings, UTILITIES, anarci_status,
-                       footer, go_to, group_header_html, screen_keys,
-                       scroll_to_top, sections_by_group)
+                       footer, go_to, screen_keys, scroll_to_top,
+                       sections_by_group)
 except (KeyError, ImportError) as _exc:
     _updating(_exc)
 
@@ -141,7 +141,7 @@ REQUIRED_MODULES = {"vhh_core": "2026.12.04a", "sanger": "2026.12.01c",
                     "repertoire": "2026.12.04a",
                     "triage": "2026.12.04a", "ranking": "2026.11.17a", "codons": "2026.11.17a",
                     "library": "2026.11.13b", "structure": "2026.12.04a",
-                    "shell": "2026.12.07f", "compute": "2026.12.07e",
+                    "shell": "2026.12.08a", "compute": "2026.12.07e",
                     "af3": "2026.11.17a",
                     "demo": "2026.12.07a",
                     "reference": "2026.11.12a",
@@ -157,14 +157,14 @@ REQUIRED_MODULES = {"vhh_core": "2026.12.04a", "sanger": "2026.12.01c",
                     "sections.buffers": "2026.12.03a",
                     "buffers": "2026.12.04a",
                     "sections.reference": "2026.12.03a",
-                    "bench": "2026.11.23a",
+                    "bench": "2026.12.08a",
                     "sections.cloning": "2026.12.04b",
-                    "sections.gel": "2026.12.07a",
-                    "sections.curves": "2026.12.07d",
+                    "sections.gel": "2026.12.08a",
+                    "sections.curves": "2026.12.08a",
                     "sections.genes": "2026.12.04a",
                     "guides": "2026.11.24c",
                     "sections.guides": "2026.12.01a",
-                    "sections.home": "2026.12.07e",
+                    "sections.home": "2026.12.08a",
                     "sections.library": "2026.12.01a",
                     "sections.manual": "2026.12.03a",
                     "sections.sequencing": "2026.12.01b",
@@ -264,15 +264,23 @@ with st.sidebar:
     st.markdown(f"### {APP_ICON} {APP_NAME}")
     st.button("🏠 Home", key="nav_home", **FIT,
               disabled=section == HOME, on_click=go_to, args=(HOME,))
-    # Grouped as on the home page, under the same coloured titles, drawn by
-    # the same function so the two cannot drift apart. The group title is
-    # larger than the section buttons beneath it, which is the hierarchy.
+    # Grouped as on the home page, one folding block per group edged in the
+    # group colour, only the current screen's group open on arrival: see
+    # `shell.sidebar_groups_open` for when the open state is rewritten, and
+    # why only then.
+    st.html(shell.sidebar_group_css())
+    if st.session_state.get("_drawn_screen") != section:
+        for group, is_open in shell.sidebar_groups_open(section).items():
+            st.session_state[shell.sidebar_group_key(group)] = is_open
     for group, keys in sections_by_group().items():
-        st.markdown(group_header_html(group, "1.1rem"), unsafe_allow_html=True)
-        for key in keys:
-            icon, label, _desc, _group = SECTIONS[key]
-            st.button(f"{icon} {label}", key=f"nav_{key}", **FIT,
-                      disabled=section == key, on_click=go_to, args=(key,))
+        with st.expander(group, key=shell.sidebar_group_key(group),
+                         on_change="rerun"):
+            st.caption(shell.GROUPS[group][1])
+            for key in keys:
+                icon, label, _desc, _group = SECTIONS[key]
+                st.button(f"{icon} {label}", key=f"nav_{key}", **FIT,
+                          disabled=section == key, on_click=go_to,
+                          args=(key,))
     st.divider()
     # The manual, the guides, the reference tables and the provenance
     # register sit below the divider rather than in SECTIONS: they are what

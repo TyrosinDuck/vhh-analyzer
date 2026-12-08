@@ -56,11 +56,18 @@ the
 
 ## 2. Getting around
 
-The app opens on a home page with twelve sections, sorted into three groups by
-the molecule they work on. The sidebar carries the same twelve entries under the
-same group titles, plus a **Home** button at the top and, below the divider,
-the **Manual** you are reading, the **Guides** (§2.2), a **Reference** screen
-and a **Provenance** register, available from every screen.
+The app opens on a home page with twelve sections, sorted into four groups by
+what they work on, drawn two by two. The sidebar carries
+the same twelve entries under the same group names, plus a **Home** button at the top and,
+below the divider, the **Manual** you are reading, the **Guides** (§2.2), a
+**Reference** screen and a **Provenance** register, available from every
+screen.
+
+In the sidebar each group folds. Arriving on a screen opens its group and
+closes the others; the home page and the screens below the divider open none,
+since the home page shows every section as a card. A group you open or close
+by hand stays that way until you change screen. Opening or closing one reruns
+the screen you are on, as any other click does.
 
 The **Manual** screen opens on the whole manual in one page, which your
 browser's find (Ctrl/Cmd+F) can search from end to end. The **Show** selector
@@ -76,23 +83,23 @@ whole manual back. **Download (Markdown)** saves it as a file.
 | **DNA**, reads, coding sequences and plasmids | 🧪 **Sanger sequencing** | pulling VHH sequences out of `.ab1` files |
 | | 🔧 **Gene diagnosis** | checking coding sequences that already exist, and lowering GC where it runs high |
 | | 🧬 **In-silico cloning** | moving a VHH from one vector into another |
-| **Bench**, the tube and the readings taken on it | ⚗️ **Batch & QC** | concentration from an A280, mass identity, how much labelling reagent to add, coupling two proteins, unit conversions, what each purification step recovered, how much culture a target takes, the batch sheet, and a year of batch sheets side by side |
-| | 🧂 **Buffers & media** | what to weigh for a buffer or a medium, at any volume and concentration, with the hydrate you have |
+| **Bench**, what goes into the tube | 🧂 **Buffers & media** | what to weigh for a buffer or a medium, at any volume and concentration, with the hydrate you have |
 | | 🔲 **Plates & dilutions** | what to pipette for a dilution series, and which well holds what, as a sheet for the bench |
 | | 🦠 **Phage & panning** | the titre of a phage stock, how much of it a round of panning takes, and the report that leaves with a selection |
+| **Analytics**, the purified lot and the readings taken on it | ⚗️ **Batch & QC** | concentration from an A280, mass identity, how much labelling reagent to add, coupling two proteins, unit conversions, what each purification step recovered, how much culture a target takes, the batch sheet, and a year of batch sheets side by side |
 | | 📏 **Gel quantification** | the lanes and bands of an SDS-PAGE gel image: molecular weights from the marker, relative areas, faint and saturated bands |
 | | 📈 **Curves & spectra** | spectra and ramps exported as text, one or several overlaid: A260, A280 and the A280/A260 ratio of a UV spectrum, the maxima and minima of a CD spectrum beside the bands of reference secondary structures, the Tm of a thermal melt by CD, fitted and normalised, and a fit of any x, y data to a model of a fixed list, with example files for each |
 | *no group*, below the divider | 🧭 **Guides** | a question, such as a Sanger screening, turned into the steps that answer it, §2.2 |
 | | 📐 **Reference** | the genetic code and the twenty amino acids, looked up rather than worked out |
 | | 🔎 **Provenance** | every constant the app computes with, what it is worth, and where it came from |
 
-Each group has its own colour, a blue, a green and an orange, used for the
-group titles on the home page and in the sidebar, for the **Open** button of
-each card on the home page, and for the boxes of the diagram under **How the
-sections fit together**. The colour is never the only cue: the group name is
-always written next to it. The text on the buttons is white, and the green and
-the orange are dark enough for it to meet the WCAG 2.1 AA minimum of 4.5:1 for
-normal text.
+Each group has its own colour, a blue, a green, an orange and a purple, used
+for the group titles on the home page, for the edge of each group in the
+sidebar, for the **Open** button of each card on the home page, and for the
+boxes of the diagram under **How the sections fit together**. The colour is never the only cue: the group name is
+always written next to it. The text on the buttons is white, and the green,
+the orange and the purple are dark enough for it to meet the WCAG 2.1 AA
+minimum of 4.5:1 for normal text.
 
 **Inside a screen, navigation has up to three levels, and each looks
 different.** Taking the Repertoire family of the analysis screen as an example:
@@ -104,13 +111,14 @@ different.** Taking the Repertoire family of the analysis screen as an example:
 | 3. Tabs inside a tab | a part of that tab, *Unusual framework residues* or *Your set vs the natural repertoire* | small outlined chips, the chosen one tinted |
 
 The colour is that of the screen's group, so the navigation of a Bench screen
-is orange and that of a Protein screen blue; the manual, the guides, the
+is orange, that of an Analytics screen purple and that of a Protein screen
+blue; the manual, the guides, the
 reference and the provenance screens, which belong to no group, use the app's
 blue. A plain row of radio buttons, as in *From the analysis section / Paste
 one here* on Batch & QC, is not navigation: it is an option of the
 calculation below it, and keeps the ordinary radio look. Tab labels keep the
-text colour of the theme rather than the group colour, because the green and
-the orange as text on the dark theme's background fall below 4.5:1; the
+text colour of the theme rather than the group colour, because the green, the
+orange and the purple as text on the dark theme's background fall below 4.5:1; the
 underline and the tint mark the chosen tab instead.
 
 A new screen opens at its top, whichever button took you there. Staying on
@@ -682,10 +690,10 @@ comparison that means something. The same applies in a notebook: `tnp.profile`
 returns `None` for the lengths of a multi-domain chain, not zero, because zero
 is a measurement and this is an absence.
 
-**The Bench section treats the same chain as one molecule**, on purpose. A
+**Batch & QC treats the same chain as one molecule**, on purpose. A
 biparatopic is one species in one tube, so its mass and extinction coefficient
 are the whole chain's, and that is what turns an A280 into a concentration. The
-Bench screen says so when the chain carries more than one domain. The two
+Batch & QC screen says so when the chain carries more than one domain. The two
 screens are answering different questions about the same sequence, which is why
 each of them states which one it is answering.
 
@@ -2908,6 +2916,25 @@ Four blocks, kept apart on purpose:
 Keeping them apart is the only reason the sheet is worth generating. A
 predicted extinction coefficient quoted a year later as though it had been
 measured is the failure this layout exists to prevent.
+
+**How the page shows it.** The lot number is printed under the title, on its
+own line, because it is what identifies the tube. A one-line legend under it
+says what *measured*, *derived* and *theoretical* mean on this sheet. A
+heading that does not already say what kind of number its block holds is
+followed by that kind in small capitals: *Preparation* is WRITTEN DOWN and
+*From the sequence* is THEORETICAL, while *Measured* and *Derived from both*
+already say it. The label column of each block is tinted by kind, green for
+measured, amber for derived, blue-grey for theoretical and grey for what was
+written down. The tint only helps the eye: the words carry the distinction,
+so a sheet photocopied in grey loses nothing. The line saying that the sheet
+is not a certificate of analysis, and when and by which version it was
+generated, sit at the foot of the page, in the same place on every sheet.
+
+The sheet is one page with every reading, a measured mass and the four derived
+values filled in, which a test checks, for a sequence of up to 240 residues:
+one VHH fits with room to spare, a biparatopic of two VHHs and a linker does
+not. A longer sequence, or a long text in *Notes*, runs onto a second page,
+and a long text wraps rather than running off the edge of the page.
 
 If your concentration did not come from an absorbance, switch to **Determined
 another way** and name the method. A BCA or a Bradford does not go through the

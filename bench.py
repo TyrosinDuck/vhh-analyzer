@@ -20,6 +20,7 @@ behave: those depend on your protein and your hands.
 
 from __future__ import annotations
 
+import html
 import math
 
 import pandas as pd
@@ -38,7 +39,7 @@ __all__ = [
     "build_campaign_pdf", "__version__",
 ]
 
-__version__ = "2026.11.23a"
+__version__ = "2026.12.08a"
 
 
 # --------------------------------------------------------------------------
@@ -1714,13 +1715,31 @@ def compare_batch_records(records: list[tuple[str, dict]],
     }
 
 
+# What kind of number each block of the batch sheet holds, as printed on it.
+# One word per kind, written in the block's heading and in the legend under
+# the title, and a tint of the label column per kind, so that a printed sheet
+# says which numbers were read and which were predicted even when it is
+# photocopied in grey: the words carry the distinction, the tint only helps
+# the eye find it. Added 2026-12-08; before that the four blocks differed only
+# by their headings.
+BATCH_PDF_KINDS = {
+    "written": ("written down", "#f3f3f3"),
+    "measured": ("measured", "#e3f1e6"),
+    "derived": ("derived", "#fbefdc"),
+    "theoretical": ("theoretical", "#e9edf4"),
+}
+
+
 def build_batch_pdf(path, sheet: dict, version: str = "", author: str = "",
                     app_name: str = "VHH tool box", doi: str = "") -> "Path":
     """Render a batch sheet to a one-page PDF.
 
-    Deliberately plain: a header, three blocks, the sequence, and a line
-    saying where the theoretical numbers came from. A tube label does not
-    need a cover page.
+    Deliberately plain: a header with the lot, a legend of the kinds of
+    number, the four blocks, each headed with the kind of number it holds,
+    and the sequence. The line saying what the sheet is not, and where and
+    when it was generated, sits at the foot of the page rather than after
+    the last block, so it is in the same place on every sheet. A tube label
+    does not need a cover page.
     """
     from datetime import datetime
     from pathlib import Path as _Path
@@ -1740,58 +1759,114 @@ def build_batch_pdf(path, sheet: dict, version: str = "", author: str = "",
                           leading=10)
     h1 = ParagraphStyle("h1", parent=styles["Heading1"], fontSize=15,
                         spaceAfter=2)
+    lot_style = ParagraphStyle("lot", parent=body, fontSize=11.5, leading=14,
+                               fontName="Helvetica-Bold")
+    # spaceBefore was 11 when the sheet had no lot line, legend or page
+    # foot; 9 is what keeps the fullest sheet (every reading, a mass and
+    # the four derived values) on one page, which a test checks.
     h2 = ParagraphStyle("h2", parent=styles["Heading2"], fontSize=11,
-                        spaceBefore=11, spaceAfter=3)
+                        spaceBefore=9, spaceAfter=3)
     small = ParagraphStyle("small", parent=body, fontSize=7.2,
                            textColor=colors.grey, leading=9.5)
 
-    doc = SimpleDocTemplate(
-        str(path), pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm,
-        topMargin=15 * mm, bottomMargin=15 * mm,
-        title=f"Batch sheet, {sheet['name']}", author=author or app_name)
+    def heading(title: str, kind: str) -> Paragraph:
+        # The kind is added to a heading that does not already say it:
+        # "Measured MEASURED" would be noise.
+        word = BATCH_PDF_KINDS[kind][0]
+        if word.split()[0].casefold() in title.casefold():
+            return Paragraph(title, h2)
+        return Paragraph(f'{title} <font size="8" color="#6b6b6b">'
+                         f'&#160;&#160;{word.upper()}</font>', h2)
 
-    def block(rows):
-        table = Table([[label, value] for label, value in rows],
+    cell = ParagraphStyle("cell", parent=body, fontSize=8.5, leading=11)
+
+    def block(rows, kind: str):
+        # The value is a Paragraph so that it wraps. As a bare string it was
+        # drawn on one line, and a note of a sentence or two ran off the
+        # right edge of the page and was cut, with nothing on the sheet to
+        # say so. Escaped, because a Paragraph reads its text as markup and
+        # "<" or "&" in a typed note would break it or vanish.
+        tint = colors.HexColor(BATCH_PDF_KINDS[kind][1])
+        table = Table([[label, Paragraph(html.escape(str(value)), cell)]
+                       for label, value in rows],
                       colWidths=[55 * mm, 119 * mm], hAlign="LEFT")
         table.setStyle(TableStyle([
             ("FONTSIZE", (0, 0), (-1, -1), 8.5),
             ("LEADING", (0, 0), (-1, -1), 11),
             ("VALIGN", (0, 0), (-1, -1), "TOP"),
             ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#cccccc")),
-            ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#eef1f5")),
+            ("BACKGROUND", (0, 0), (0, -1), tint),
             ("TOPPADDING", (0, 0), (-1, -1), 3),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
         ]))
         return table
 
-    story = [Paragraph(f"Batch sheet: {sheet['name']}", h1)]
     stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
-    line = f"Generated {stamp}"
+    generated = f"Generated {stamp}"
     if version:
-        line += f" by {app_name} {version}"
-    story += [Paragraph(line, small), Spacer(1, 6)]
+        generated += f" by {app_name} {version}"
+    footer = ("This is a laboratory batch record, not a certificate of "
+              "analysis: it carries no specifications, no acceptance criteria "
+              "and no release decision.")
+    if doi:
+        footer += f" Tool: https://doi.org/{doi}"
 
-    story.append(Paragraph("Preparation", h2))
+    def foot(canvas, doc_):
+        # Drawn on the page rather than added to the story, so that it sits
+        # at the same height on every sheet however long the blocks are.
+        # Lined up with the tables above it: they start at the frame's 6 pt
+        # padding and are 174 mm wide, the two columns of `block`.
+        left = 18 * mm + 6
+        right = left + 174 * mm
+        canvas.saveState()
+        canvas.setStrokeColor(colors.HexColor("#cccccc"))
+        canvas.setLineWidth(0.4)
+        canvas.line(left, 16.5 * mm, right, 16.5 * mm)
+        canvas.setFont("Helvetica", 7)
+        canvas.setFillColor(colors.grey)
+        tail = Paragraph(footer, small)
+        _w, h = tail.wrap(right - left, 15 * mm)
+        tail.drawOn(canvas, left, 15 * mm - h)
+        canvas.drawRightString(right, 17.5 * mm, generated)
+        canvas.restoreState()
+
+    doc = SimpleDocTemplate(
+        str(path), pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm,
+        topMargin=15 * mm, bottomMargin=21 * mm,
+        title=f"Batch sheet, {sheet['name']}", author=author or app_name)
+
+    story = [Paragraph(f"Batch sheet: {html.escape(sheet['name'])}", h1)]
+    lot = next((value for _label, value, key in sheet["fields"]
+                if key == "lot" and value), "")
+    if lot:
+        story.append(Paragraph(f"Lot {html.escape(lot)}", lot_style))
+    story.append(Paragraph(
+        "<b>Measured</b>: read by an instrument. "
+        "<b>Derived</b>: from a measurement and a prediction. "
+        "<b>Theoretical</b>: from the sequence alone.", small))
+    story.append(Spacer(1, 2))
+
+    story.append(heading("Preparation", "written"))
     story.append(block([(label, value or "-")
-                        for label, value, _key in sheet["fields"]]))
+                        for label, value, _key in sheet["fields"]], "written"))
 
     if sheet["measured"]:
-        story.append(Paragraph("Measured", h2))
-        story.append(block(sheet["measured"]))
+        story.append(heading("Measured", "measured"))
+        story.append(block(sheet["measured"], "measured"))
         story.append(Spacer(1, 3))
         story.append(Paragraph(
             "Readings only. Nothing in this block depends on the sequence.",
             small))
 
     if sheet.get("derived"):
-        story.append(Paragraph("Derived from both", h2))
-        story.append(block(sheet["derived"]))
+        story.append(heading("Derived from both", "derived"))
+        story.append(block(sheet["derived"], "derived"))
         story.append(Spacer(1, 3))
         for note in sheet.get("derivation_notes") or []:
             story.append(Paragraph(note, small))
 
-    story.append(Paragraph("From the sequence", h2))
-    story.append(block(sheet["theoretical"]))
+    story.append(heading("From the sequence", "theoretical"))
+    story.append(block(sheet["theoretical"], "theoretical"))
     story.append(Spacer(1, 3))
     story.append(Paragraph(
         "Every value in this block is theoretical, computed from the sequence "
@@ -1805,14 +1880,7 @@ def build_batch_pdf(path, sheet: dict, version: str = "", author: str = "",
                                for i in range(0, len(sheet["sequence"]), 60))
         story.append(Paragraph(wrapped, mono))
 
-    footer = ("This is a laboratory batch record, not a certificate of "
-              "analysis: it carries no specifications, no acceptance criteria "
-              "and no release decision.")
-    if doi:
-        footer += f" Tool: https://doi.org/{doi}"
-    story += [Spacer(1, 8), Paragraph(footer, small)]
-
-    doc.build(story)
+    doc.build(story, onFirstPage=foot, onLaterPages=foot)
     return path
 
 

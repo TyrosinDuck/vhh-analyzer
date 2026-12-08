@@ -34,7 +34,7 @@ import structure as stx
 import triage as tg
 import vhh_core as vc
 
-__version__ = "2026.12.07f"
+__version__ = "2026.12.08a"
 
 EXAMPLE = """>caplacizumab
 EVQLVESGGGLVQPGGSLRLSCAASGRTFSYNPMGWFRQAPGKGRELVAAISRTGGSTYYPDSVEG
@@ -72,7 +72,7 @@ RELEASE = "1.2.0"
 # re-imported on every reboot, so a computed date would change without the
 # code changing, and the one question this line has to answer, which build am
 # I looking at, would get a different answer each morning.
-BUILD = "20261207"
+BUILD = "20261208"
 
 # Names that can appear inside data/ without being part of the app: caches an
 # interpreter writes, and the file macOS leaves in every folder it has looked
@@ -769,20 +769,38 @@ def footer() -> None:
         f"{name} {version}" for name, version in runtime_versions().items()))
 
 
-# The sections are grouped by the molecule they work on, which is a criterion a
-# user can apply without reading anything: the amino-acid sequence and its fold,
-# the DNA that encodes it, and the purified protein in a tube. The groups are
-# not stages of a workflow, data crosses them in both directions (the flow
-# diagram on the home page shows how), they are only where to look.
+# The sections are grouped by what they work on, which is a criterion a user
+# can apply without reading anything: the amino-acid sequence and its fold, the
+# DNA that encodes it, what goes into a tube at the bench, and the purified lot
+# and the readings taken on it. The groups are not stages of a workflow, data
+# crosses them in both directions (the flow diagram on the home page shows
+# how), they are only where to look.
+#
+# Bench and Analytics were one group of six until 2026-12-08, against three
+# for Protein and for DNA. The home page draws the groups two per row, so the
+# sixth group's partner was missing and it ran the full width under the other
+# two. The split follows the old group's own tagline, "the tube, and the
+# readings taken on it": the tube is Bench, the readings are Analytics. Batch
+# & QC went to Analytics because its core, the concentration, the mass check,
+# the batch sheet and the comparison across lots, is about purified lots,
+# which is what the gel and the spectra are read on too. Its conjugation and
+# culture views would sit as well in Bench; the screen was not cut in two for
+# them. Its key stays "bench", which no longer names its group: renaming it
+# would break every `go_to("bench")` and the guides that point at it, for a
+# name no user sees.
 #
 # Each group carries the colour used for it on the home page, in the sidebar
 # and in the flow diagram, so the three cannot disagree. The blue is the one
 # the analysis figures and the theme already use. The green and the orange
 # started as the next two colours of that palette, #55a868 and #dd8452, and
 # were darkened, same hue and saturation, until white text on them reaches the
-# WCAG 2.1 AA minimum of 4.5:1 (4.51 and 4.53; white on the blue is 4.84):
-# the Open buttons on the home page are filled with these colours and carry
-# white text, and at the original lightness that text measured 2.92 and 2.80.
+# WCAG 2.1 AA minimum of 4.5:1 (4.51 and 4.53; white on the blue is 4.84).
+# The purple of Analytics is the palette's fifth colour, #8172b3 (4.21),
+# darkened the same way to #7c6cb0 (4.54). The fourth, a red, was skipped: in
+# an app that warns in red, a red group would read as a warning. The ratio
+# matters because the Open buttons on the home page are filled with these
+# colours and carry white text, and at the original lightness that text
+# measured 2.92 and 2.80 on the green and the orange.
 # A test checks the ratio, so a later change of colour cannot quietly make the
 # buttons unreadable. Colour is never the only carrier: every place that uses
 # it also writes the group name.
@@ -795,7 +813,8 @@ def footer() -> None:
 GROUPS = {
     "Protein": ("#4c72b0", "The amino-acid sequence and its fold"),
     "DNA": ("#438452", "Reads, coding sequences and plasmids"),
-    "Bench": ("#bb5b25", "The tube, and the readings taken on it"),
+    "Bench": ("#bb5b25", "What goes into the tube"),
+    "Analytics": ("#7c6cb0", "The purified lot, and the readings taken on it"),
 }
 
 # White on every group colour, by choice: black was tried on the green and the
@@ -841,16 +860,6 @@ SECTIONS = {
                 "open the vector in the right place without cutting the VHH, plus "
                 "which of your primers actually bind.",
                 "DNA"),
-    # Not called "Bench" although its key is: the group it sits in is, and a
-    # section with the same name as its group read as a duplicate on the home
-    # page.
-    "bench": ("⚗️", "Batch & QC",
-              "The arithmetic between a purified protein and the next "
-              "experiment: concentration from a measured A280, whether the "
-              "measured mass is the protein you think it is, how much "
-              "labelling reagent to add, what each purification step "
-              "recovered, and the batch sheet that leaves with the tube.",
-              "Bench"),
     "buffers": ("🧂", "Buffers & media",
                 "What to weigh for a buffer or a medium at any volume and "
                 "concentration factor, with the hydrate of each salt you "
@@ -869,13 +878,23 @@ SECTIONS = {
               "much stock a round takes, the enrichment that comes back out, "
               "and the one-page report that leaves with a selection.",
               "Bench"),
+    # Not called "Bench" although its key is: the group it sat in was, and a
+    # section with the same name as its group read as a duplicate on the home
+    # page. It moved to Analytics on 2026-12-08 and kept the key, see GROUPS.
+    "bench": ("⚗️", "Batch & QC",
+              "The arithmetic between a purified protein and the next "
+              "experiment: concentration from a measured A280, whether the "
+              "measured mass is the protein you think it is, how much "
+              "labelling reagent to add, what each purification step "
+              "recovered, and the batch sheet that leaves with the tube.",
+              "Analytics"),
     "gel": ("📏", "Gel quantification",
             "The lanes and bands of an SDS-PAGE gel image: each band's "
             "molecular weight read off the marker, its area relative to the "
             "others, and notes for the faint, saturated and extrapolated "
             "ones, with control figures that show where the lanes and the "
             "marker were placed.",
-            "Bench"),
+            "Analytics"),
     "curves": ("📈", "Curves & spectra",
                "Spectra, ramps and any x, y data exported as text, one or "
                "several side by side, each in its own colour on the figure "
@@ -884,7 +903,7 @@ SECTIONS = {
                "extrema beside the bands of reference secondary structures, "
                "a thermal melt by CD fitted and normalised, and a fit to a "
                "model of a fixed list. Example files for each.",
-               "Bench"),
+               "Analytics"),
 }
 
 # The screens that belong to no group: what you consult rather than what
@@ -1109,6 +1128,61 @@ def contrast_ratio(colour_a: str, colour_b: str) -> float:
 
     high, low = sorted((luminance(colour_a), luminance(colour_b)), reverse=True)
     return (high + 0.05) / (low + 0.05)
+
+
+# --------------------------------------------------------------------------- #
+# Sidebar: one folding block per group
+# --------------------------------------------------------------------------- #
+#
+# With four groups the sidebar listed twelve section buttons under four
+# titles, and the screen you were on was one disabled button among them. Each
+# group is now an expander, and only the group of the screen you are on is
+# open when you arrive on that screen; the home page and the screens that
+# belong to no group open none, since the home page shows every section as a
+# card anyway. What you open or close by hand stays as you left it until you
+# change screen, because the state is only rewritten on a change of screen:
+# rewriting it on every run would snap shut a group you had just opened.
+#
+# Stateful expanders (on_change="rerun"), because a stateless one takes its
+# `expanded` argument when it is first drawn and the browser keeps whatever
+# the user did to it afterwards, so it could not be reopened on a change of
+# screen. The cost is a rerun of the screen when a group is opened or closed
+# by hand.
+SIDEBAR_GROUP_PREFIX = "navgroup_"
+
+
+def sidebar_group_key(name: str) -> str:
+    """The widget key of a group's expander in the sidebar."""
+    return f"{SIDEBAR_GROUP_PREFIX}{name}"
+
+
+def screen_group(screen: str) -> str | None:
+    """The group a screen belongs to, or None for the home page and the
+    screens below the divider."""
+    entry = SECTIONS.get(screen)
+    return entry[3] if entry else None
+
+
+def sidebar_groups_open(screen: str) -> dict[str, bool]:
+    """Which group expanders are open on arriving at `screen`: its own
+    group only."""
+    own = screen_group(screen)
+    return {name: name == own for name in sections_by_group()}
+
+
+def sidebar_group_css() -> str:
+    """Each group expander edged in its group colour, as the group titles
+    on the home page are. The name is written in the expander's label, so
+    the colour is never the only cue."""
+    rules = []
+    for name in sections_by_group():
+        colour = GROUPS[name][0]
+        rules.append(
+            f".st-key-{sidebar_group_key(name)} details{{"
+            f"border-left:5px solid {colour}}}")
+    rules.append(f'[class*="st-key-{SIDEBAR_GROUP_PREFIX}"] summary p'
+                 "{font-weight:700;font-size:1.05rem}")
+    return "<style>" + "".join(rules) + "</style>"
 
 
 def group_header_html(name: str, size: str) -> str:

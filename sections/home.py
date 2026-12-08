@@ -18,7 +18,7 @@ from shell import (APP_ICON, APP_NAME, AUTHOR_URL, BUTTON_TEXT, DOI, DOI_URL,
                    group_header_html, report_url, sections_by_group,
                    usage_mailto, usage_url)
 
-__version__ = "2026.12.07e"
+__version__ = "2026.12.08a"
 
 # Drawn as inline SVG rather than with a diagramming library: it is a few boxes
 # and six arrows, it has to be legible on a light and a dark theme, and a
@@ -47,7 +47,7 @@ FLOW_DIAGRAM = """<svg viewBox="0 0 900 985" xmlns="http://www.w3.org/2000/svg"
      feeds Structure, Gene diagnosis, In-silico cloning and Batch &amp; QC; the
      library
      feeds Gene diagnosis directly with DNA. Boxes are tinted by group:
-     Protein, DNA and Bench.">
+     Protein, DNA, Bench and Analytics.">
   <defs>
     <marker id="vhh-arrow" viewBox="0 0 10 10" refX="9" refY="5"
             markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -317,10 +317,12 @@ def render(settings: Settings) -> None:
         "A workbench for single-domain antibodies: characterize them, pull them out "
         "of sequencing reads, and plan the cloning. Pick where to start.")
 
-    # Cards grouped by the molecule they work on (see shell.GROUPS), under a
+    # Cards grouped by what they work on (see shell.GROUPS), under a
     # group title larger than the card titles, which is the hierarchy. Groups
     # are paired two per row, each group a column with its cards stacked in
-    # it; a group left without a partner, Bench today, gets the full width.
+    # it; a group left without a partner would get the full width. With four
+    # groups none is: Bench was, alone in a third row, until Analytics was
+    # split off it.
     #
     # Stacked per group rather than laid out row by row across both groups,
     # although row by row would line the n-th cards up on a wide screen: on a

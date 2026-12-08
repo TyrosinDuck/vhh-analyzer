@@ -18,7 +18,7 @@ ran, from its Zenodo record.
 
 ### Added
 
-- **Gel quantification**, a new section, the fifth of the Bench group. Upload
+- **Gel quantification**, a new section, in the Analytics group. Upload
   an SDS-PAGE gel image (16-bit TIFF preferred, 8-bit PNG or JPEG accepted
   with a warning), give the number of wells, and get the lanes, the marker
   calibration (log10 MW against Rf, order 2), every band with its derived
@@ -60,7 +60,7 @@ ran, from its Zenodo record.
   `tifffile`, for 16-bit TIFF. They bring `imageio`, `lazy-loader` and
   `networkx` into the lock.
 
-- **Curves & spectra**, a new section, the sixth of the Bench group:
+- **Curves & spectra**, a new section, in the Analytics group:
   spectra exported as text, one file or several overlaid, each spectrum in
   its own colour on the figure and in the table, where its name is coloured
   as its line. Two views. **UV absorbance** reads A260, A280, a scatter
@@ -126,6 +126,49 @@ ran, from its Zenodo record.
   finds the same Tm and an "enthalpy" that is dH/Tm.
 - The flow diagram on the home page has a box for the new section, under
   the DNA arrow, and the canvas grew from 880 to 985 units to hold it.
+
+### Changed
+
+- **A fourth group, Analytics.** Bench had grown to six sections against
+  three for Protein and for DNA, and since the home page draws the groups
+  two per row it sat alone, full width, under the other two. It is now two
+  groups of three: **Bench**, what goes into the tube (Buffers & media,
+  Plates & dilutions, Phage & panning), and **Analytics**, the purified lot
+  and the readings taken on it (Batch & QC, Gel quantification, Curves &
+  spectra). The home page is a two by two grid. Analytics is purple,
+  #7c6cb0, the fifth colour of the palette the other three come from,
+  darkened like them until white text on it reaches 4.5:1 (4.54); the
+  fourth colour, a red, was skipped because it would read as a warning.
+  Batch & QC keeps its internal key, `bench`, so every link to it still
+  works.
+- **The sidebar folds by group.** Each group is a block edged in its colour,
+  and arriving on a screen opens its group and closes the others; the home
+  page and the screens below the divider open none. A group opened or closed
+  by hand stays so until the screen changes. Checked in a browser against a
+  local run: open and closed states on arrival, after opening one by hand,
+  and after changing screen. The cost is a rerun when a group is opened or
+  closed, because only a stateful expander can be reopened on a change of
+  screen.
+- **The batch sheet PDF says what kind of number each block holds.** The
+  lot is printed under the title on its own line, a one-line legend defines
+  measured, derived and theoretical, the headings that do not already say
+  it carry WRITTEN DOWN or THEORETICAL, and the label column of each block
+  is tinted by kind, with the words, not the tint, carrying the distinction.
+  The disclaimer and the generation stamp moved to the foot of the page.
+  The fullest sheet, every reading, a measured mass and the four derived
+  values, is still one page, now up to a sequence of 240 residues against
+  180 before (the sequence is printed 60 to a line, so that is four lines
+  against three), because the foot no longer follows the last block; a
+  test pins the one-page case. A biparatopic of two VHHs and a linker is
+  longer than that and takes two pages, as it did before.
+
+### Fixed
+
+- **A note on the batch sheet ran off the page.** Every value was drawn on
+  one line, so a note of a sentence or two, or a long purification, ran
+  past the right edge of the PDF and was cut there, with nothing on the
+  page to say so. Values now wrap. The sheet name and the lot are escaped,
+  so a "<" or a "&" typed in them is printed rather than read as markup.
 
 ## [1.2.0], 2026-12-04
 

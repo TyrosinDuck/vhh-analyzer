@@ -1019,7 +1019,9 @@ def test_the_footer_reports_the_running_versions(app):
 
 def test_sections_are_grouped_on_the_home_page_and_in_the_sidebar(app):
     """The group titles are drawn, once in the sidebar and once on the home
-    page, and the section buttons follow the grouping in both places.
+    page, and the section buttons follow the grouping in both places. In
+    the sidebar a group is an expander labelled with its name, since
+    2026-12-08; on the home page it is the coloured title.
 
     The order of the buttons is what tells a user which group a section is
     in, so it is checked, not only the presence of the titles.
@@ -1033,11 +1035,12 @@ def test_sections_are_grouped_on_the_home_page_and_in_the_sidebar(app):
     _no_failure(app, "home")
     grouped = shell.sections_by_group()
 
-    for where, tree in (("sidebar", app.sidebar), ("home", app.main)):
-        headers = [m.value for m in tree.markdown
-                   if "border-left:5px solid" in m.value]
-        names = [n for n in grouped if any(f">{n}<" in h for h in headers)]
-        assert names == list(grouped), f"{where}: group titles {names}"
+    headers = [m.value for m in app.main.markdown
+               if "border-left:5px solid" in m.value]
+    names = [n for n in grouped if any(f">{n}<" in h for h in headers)]
+    assert names == list(grouped), f"home: group titles {names}"
+    labels = [e.label for e in app.sidebar.expander if e.label in grouped]
+    assert labels == list(grouped), f"sidebar: group blocks {labels}"
 
     expected = [f"{shell.SECTIONS[k][0]} {shell.SECTIONS[k][1]}"
                 for keys in grouped.values() for k in keys]
