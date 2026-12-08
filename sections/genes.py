@@ -15,7 +15,7 @@ from compute import (diagnose_gene, gc_fix_for, gc_profiles_for, gene_summary,
                      png_gc_comparison, png_gene_diagnosis)
 from shell import EXAMPLE, FIT, Settings, data_download, go_to, kept
 
-__version__ = "2026.12.04a"
+__version__ = "2026.12.08a"
 
 
 def render_gene_detail(name, gene_dna, diag, expected, cluster_window, gc_window):
@@ -116,7 +116,7 @@ def render_gene_detail(name, gene_dna, diag, expected, cluster_window, gc_window
                      int((fix["remaining_regions"]["direction"] == "GC-rich").sum())
                      if len(fix["remaining_regions"]) else 0)
         fm[3].metric("CAI", f"{fix['cai_after']:.3f}"
-                     if fix["cai_after"] is not None else ", ",
+                     if fix["cai_after"] is not None else "n/a",
                      delta=(f"{fix['cai_after'] - fix['cai_before']:+.3f}"
                             if None not in (fix["cai_after"], fix["cai_before"])
                             else None),
@@ -181,7 +181,7 @@ def render_gene_detail(name, gene_dna, diag, expected, cluster_window, gc_window
                            key=f"dl_codons_{name}")
 
     with st.expander("Translation"):
-        st.code(orf["protein"] or ", ", language="text")
+        st.code(orf["protein"] or "(no protein)", language="text")
         st.caption(f"{orf['protein_length']} residues.")
 
     # A caption saying no CAI is reported used to close this screen. It was

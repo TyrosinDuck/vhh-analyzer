@@ -37,11 +37,11 @@ import vhh_core as vc
 __all__ = [
     "reference_report", "rare_residues", "rarity_table", "plot_rarity", "cdr_length_comparison", "cdr_length_context", "MIN_FOR_BARS",
     "plot_cdr_lengths", "composition_comparison", "plot_composition",
-    "RARE_THRESHOLD", "MIN_SUPPORT", "UNUSUAL_LOW_PERCENTILE",
+    "RARE_THRESHOLD", "MIN_SUPPORT", "RARITY_LABELS", "UNUSUAL_LOW_PERCENTILE",
     "UNUSUAL_HIGH_PERCENTILE", "__version__",
 ]
 
-__version__ = "2026.12.04a"
+__version__ = "2026.12.08a"
 
 RARE_THRESHOLD = 0.02      # frequency at or below this counts as unusual
 MIN_SUPPORT = 100          # positions backed by fewer reference sequences are set aside
@@ -119,6 +119,22 @@ def rare_residues(seq: str, matrix: pd.DataFrame | None = None,
     return pd.DataFrame(rows)
 
 
+# On-screen header and tooltip for the summary `rarity_table` returns; the
+# column names stay as they are for the CSV and for a notebook.
+RARITY_LABELS = {
+    "name": ("Name", "From the FASTA header."),
+    "compared": ("Positions compared", "Framework positions read against the "
+                 "reference."),
+    "n_rare": ("Rare", "Positions at or below the rarity threshold."),
+    "n_absent": ("Absent", "Residues never seen at that position in the "
+                 "reference."),
+    "rarest": ("Rarest", "Residue and IMGT position, with its frequency."),
+    "low_support_positions": ("Low support", "Positions below the minimum "
+                              "support, not called rare."),
+    "note": ("Note", "Why a sequence could not be compared."),
+}
+
+
 def rarity_table(seqs: dict[str, str], matrix: pd.DataFrame | None = None,
                  threshold: float = RARE_THRESHOLD,
                  min_support: int = MIN_SUPPORT) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -142,7 +158,7 @@ def rarity_table(seqs: dict[str, str], matrix: pd.DataFrame | None = None,
             "n_rare": int(len(rare)),
             "n_absent": int(len(absent)),
             "rarest": (f"{rarest['residue']}{rarest['imgt']} "
-                       f"({rarest['frequency']:.1%})") if rarest is not None else ", ",
+                       f"({rarest['frequency']:.1%})") if rarest is not None else None,
             "low_support_positions": int(table["low_support"].sum()),
             "note": "",
         })

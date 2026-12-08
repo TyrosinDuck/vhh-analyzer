@@ -36,6 +36,15 @@ import vhh_core as vc
 
 ROOT = Path(__file__).resolve().parent.parent
 
+
+def _analysis_source() -> str:
+    """The analysis screen's source, every module of its package in one
+    string. It was one file, `sections/analysis.py`, until 2026-12-08; the
+    tests that read it look for a line, not for which module holds it."""
+    package = ROOT / "sections" / "analysis"
+    return "\n".join(path.read_text(encoding="utf-8")
+                     for path in sorted(package.glob("*.py")))
+
 # ANARCI needs the HMMER binary, which is not installed everywhere. The regex
 # annotator covers canonical scaffolds, so the app works without it, and the
 # tests that pin an ANARCI-specific answer skip rather than fail: a contributor
@@ -96,7 +105,10 @@ def test_module_versions_match_app():
     source = (ROOT / "app.py").read_text()
     block = re.search(r"REQUIRED_MODULES\s*=\s*\{(.*?)\}", source, re.S)
     assert block, "REQUIRED_MODULES not found in app.py"
-    required = dict(re.findall(r'"(\w+)":\s*"([^"]+)"', block.group(1)))
+    # Dotted names included. The pattern was \w+ until 2026-12-08, which
+    # stops at a dot, so every "sections.x" entry was skipped and a screen's
+    # version could disagree with app.py without this test noticing.
+    required = dict(re.findall(r'"([\w.]+)":\s*"([^"]+)"', block.group(1)))
     assert required, "REQUIRED_MODULES parsed as empty"
 
     import importlib
@@ -993,7 +1005,7 @@ def test_the_training_set_size_is_the_papers_and_not_a_row_count():
     is still the right denominator for the anchor measurements, which were run
     over every row, and the two must not be confused again.
     """
-    screen = _text("sections", "analysis.py")
+    screen = _analysis_source()
     manual = _text("MANUAL.md")
     for source in (screen, manual):
         assert "65 147" in source and "69 155" in source
@@ -1017,7 +1029,7 @@ def test_the_anchor_denominator_is_every_row_with_no_filter():
     # is this project's way of keeping a correction from being re-made.
     assert _text("specificity.py").count("141 204") == 1
     assert "said 141 204" in _text("specificity.py")
-    for source in (_text("sections", "analysis.py"), _text("MANUAL.md")):
+    for source in (_analysis_source(), _text("MANUAL.md")):
         assert "141 204" not in source
     assert "with no filter\n# applied" in _text("specificity.py")
 
@@ -1787,7 +1799,7 @@ def test_the_screen_and_the_triage_table_name_one_set_of_setting_keys():
     are now one constant each, used at both ends; this test fails if a widget
     goes back to a literal.
     """
-    source = (ROOT / "sections" / "analysis.py").read_text(encoding="utf-8")
+    source = _analysis_source()
     for key in ("agg_window", "agg_threshold", "rare_threshold",
                 "rare_min_support", "dev_added_motifs"):
         assert f'kept("{key}"' not in source, \
@@ -1810,7 +1822,7 @@ def test_nothing_is_called_a_match_to_the_repertoire_when_nothing_was_compared()
     assert int(summary["compared"].iloc[0]) == 0
     assert summary["note"].iloc[0]
 
-    source = (ROOT / "sections" / "analysis.py").read_text(encoding="utf-8")
+    source = _analysis_source()
     assert 'compared = (summary["compared"].sum()' in source
     assert "if compared:" in source
     assert "Nothing was compared, so nothing is flagged" in source
@@ -2118,6 +2130,90 @@ def test_a_sequence_the_anchors_cannot_read_does_not_crash_the_clinical_tab(
     assert profile["worst"] is None
 
     # And the screen names them rather than showing blank rows.
-    screen = (ROOT / "sections" / "analysis.py").read_text(encoding="utf-8")
+    screen = _analysis_source()
     assert 'unmeasured = [row["name"] for row in rows if row.get("error")]' in screen
     assert "the CDRs could not be" in screen
+
+
+def test_the_shared_identity_aligner_gives_what_a_fresh_one_gives():
+    """`pairwise_identity` builds its aligner once since 2026-12-08, because
+    building one per call re-read BLOSUM62 from its file every time and made
+    the closest-structure search ten times slower than the alignments in it.
+    Reusing it must not change a single identity: compared here against an
+    aligner built fresh with the same preset, on pairs of unequal length."""
+    from Bio import Align
+
+    import vhh_core as vc
+
+    def fresh(a, b):
+        aligner = Align.PairwiseAligner(scoring="blastp")
+        aligner.mode = "global"
+        aln = aligner.align(vc.clean_sequence(a), vc.clean_sequence(b))[0]
+        pairs = [(x, y) for x, y in zip(str(aln[0]), str(aln[1]))
+                 if not (x == "-" and y == "-")]
+        return round(100 * sum(x == y for x, y in pairs) / len(pairs), 1)
+
+    vhh = ("QVQLQESGGGLVQAGGSLRLSCAASGRTFSSYAMGWFRQAPGKEREFVAAISWSGGSTYYADSVKG"
+           "RFTISRDNAKNTVYLQMNSLKPEDTAVYYCAADRGYSSSWYDYWGQGTQVTVSS")
+    other = vhh.replace("SYAMG", "INTMG").replace("AADRGYSSSWYDY", "NVKDYGAV")
+    cases = [(vhh, vhh), (vhh, other), (vhh, vhh[:80]), (other, vhh[20:]),
+             ("CAAGR", "CARDY"), ("A", "W")]
+    for a, b in cases * 2:                    # twice: the second uses the cache
+        assert vc.pairwise_identity(a, b) == fresh(a, b), (a[:10], b[:10])
+    assert vc._identity_aligner() is vc._identity_aligner()
+
+
+# --------------------------------------------------------------------------- #
+# Readable column headers on screen, raw names in the CSV (2026-12-08)
+# --------------------------------------------------------------------------- #
+
+VHH_FOR_LABELS = ("QVQLQESGGGLVQAGGSLRLSCAASGRTFSSYAMGWFRQAPGKEREFVAAISWSGGST"
+                  "YYADSVKGRFTISRDNAKNTVYLQMNSLKPEDTAVYYCAADRGYSSSWYDYWGQGTQV"
+                  "TVSS")
+
+
+def test_every_triage_column_has_a_screen_label():
+    import triage as tg
+
+    declared = ([c for group in tg.COLUMN_GROUPS.values() for c in group]
+                + tg.FLAG_COLUMNS)
+    assert set(declared) == set(tg.COLUMN_LABELS)
+    for column, (label, help_text) in tg.COLUMN_LABELS.items():
+        assert label and help_text, column
+        assert "_" not in label, f"{column}: the label still reads as code"
+
+
+def test_every_rarity_summary_column_has_a_screen_label():
+    import repertoire as rp
+
+    summary, _flagged = rp.rarity_table({"Nb": VHH_FOR_LABELS})
+    assert set(summary.columns) <= set(rp.RARITY_LABELS)
+    for column, (label, help_text) in rp.RARITY_LABELS.items():
+        assert label and help_text and "_" not in label, column
+
+
+def test_no_value_is_shown_as_a_lone_comma():
+    """A replacement of em dashes turned the "no value" mark into ", ", and
+    the Repertoire summary showed a comma for a sequence with no rare
+    residue. An absent rarest residue is now an empty cell."""
+    import repertoire as rp
+
+    summary, _flagged = rp.rarity_table({"Nb": VHH_FOR_LABELS}, threshold=0.0)
+    assert summary.loc[0, "n_rare"] == 0
+    assert summary.loc[0, "rarest"] is None
+    root = Path(__file__).resolve().parent.parent
+    for path in [*root.glob("*.py"), *(root / "sections").glob("*.py")]:
+        text = path.read_text(encoding="utf-8")
+        assert 'else ", "' not in text and 'or ", ",' not in text \
+            and 'or ", "' + ")" not in text, path.name
+
+
+def test_the_old_single_file_analysis_screen_is_gone():
+    """`sections/analysis.py` became the package `sections/analysis/` on
+    2026-12-08. Unzipping a build over a working copy deletes nothing, so the
+    old file could survive beside the package. Python would import the
+    package and ignore it, which is exactly why it must not stay: an edit to
+    it would change nothing, silently."""
+    assert not (ROOT / "sections" / "analysis.py").exists(), \
+        "delete sections/analysis.py: the screen is now sections/analysis/"
+    assert (ROOT / "sections" / "analysis" / "__init__.py").exists()

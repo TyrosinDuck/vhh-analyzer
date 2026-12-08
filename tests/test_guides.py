@@ -156,10 +156,12 @@ def test_go_there_opens_the_analysis_on_the_steps_family():
     AppTest = pytest.importorskip("streamlit.testing.v1").AppTest
     at = AppTest.from_file(APP, default_timeout=600)
     at.run()
-    # Something to analyse, so the family selector is drawn at all.
-    at.session_state["pending_seq_text"] = (
-        ">Nb1\nQVQLQESGGGLVQAGGSLRLSCAASGRTFSSYAMGWFRQAPGKEREFVAAISWSGGST"
-        "YYADSVKGRFTISRDNAKNTVYLQMNSLKPEDTAVYYCAADRGYSSSWYDYWGQGTQVTVSS\n")
+    # Something analysed, so the family selector is drawn at all. Sent the
+    # way another screen sends sequences, which runs them without Analyze.
+    fasta = (">Nb1\nQVQLQESGGGLVQAGGSLRLSCAASGRTFSSYAMGWFRQAPGKEREFVAAISWSGGST"
+             "YYADSVKGRFTISRDNAKNTVYLQMNSLKPEDTAVYYCAADRGYSSSWYDYWGQGTQVTVSS\n")
+    at.session_state["pending_seq_text"] = fasta
+    at.session_state[f"pending_{shell.ANALYSIS_SUBMITTED}"] = fasta
     at.run()
 
     labels = [b.label for b in at.button]

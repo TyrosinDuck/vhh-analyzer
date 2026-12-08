@@ -34,7 +34,7 @@ import structure as stx
 import triage as tg
 import vhh_core as vc
 
-__version__ = "2026.12.08a"
+__version__ = "2026.12.08d"
 
 EXAMPLE = """>caplacizumab
 EVQLVESGGGLVQPGGSLRLSCAASGRTFSYNPMGWFRQAPGKGRELVAAISRTGGSTYYPDSVEG
@@ -148,8 +148,17 @@ def _source_fingerprint(root: Path | None = None) -> str:
                       if p.is_file()
                       and not any(part in _FINGERPRINT_SKIP
                                   for part in p.relative_to(root).parts)]
+        # sections/ is walked too, not globbed one level deep: the analysis
+        # screen became a package, sections/analysis/, on 2026-12-08, and
+        # with the one-level glob none of its files was hashed: the first two
+        # builds made after the split had a fingerprint blind to the whole
+        # analysis screen. Neither was committed.
+        section_files = [p for p in (root / "sections").rglob("*.py")
+                         if not any(part in _FINGERPRINT_SKIP
+                                    for part in p.relative_to(root).parts)]
         files = (sorted(root.glob("*.py"))
-                 + sorted((root / "sections").glob("*.py"))
+                 + sorted(section_files,
+                          key=lambda p: p.relative_to(root).parts)
                  + sorted(data_files, key=lambda p: p.relative_to(root).parts)
                  + [p for p in (root / "MANUAL.md",
                                 # Hidden, so the easiest file in the project to
@@ -714,6 +723,26 @@ def current_sequences() -> dict[str, str]:
         return {}
 
 
+# The text the analysis last ran on. The analysis runs only when the box holds
+# exactly this text, so filling the box (Load example, an upload, the
+# generator) waits for Analyze, and editing it after a run withdraws the
+# results until Analyze is clicked again. Until 2026-12-08 the analysis ran on
+# whatever the box held, and Analyze only committed what had been typed.
+ANALYSIS_SUBMITTED = "analysis_submitted"
+
+
+def send_to_analysis(fasta: str) -> None:
+    """Put sequences in the analysis box from another screen, and run them.
+
+    For a deliberate "send to analysis" click, which lands on the analysis
+    screen: making the user click Analyze there as well would be a second
+    click for the same decision. Goes through the `pending_` keys that
+    `app.py` moves into place before any widget exists.
+    """
+    st.session_state["pending_seq_text"] = fasta
+    st.session_state[f"pending_{ANALYSIS_SUBMITTED}"] = fasta
+
+
 @functools.lru_cache(maxsize=1)
 def runtime_versions() -> dict[str, str]:
     """What this server process is actually running, read at run time.
@@ -964,7 +993,9 @@ ANALYSIS_FAMILIES = {
     # This dict is read at import time, before any data file is opened, so a
     # number here could only be a hand-written copy of what the matrix holds;
     # the tab itself states it, from `repertoire.reference_report`.
-    "🌍 Repertoire": ("repertoire", ["Repertoire", "Closest structure"],
+    # The first tab was called "Repertoire", inside the Repertoire family:
+    # the duplicate Bench had with its section before Batch & QC was renamed.
+    "🌍 Repertoire": ("repertoire", ["Natural VHHs", "Closest structure"],
                       "How they compare with what is already known: unusual "
                       "framework residues, CDR lengths and composition "
                       "against a reference set of real VHHs, and the nearest "

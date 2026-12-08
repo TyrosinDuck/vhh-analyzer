@@ -86,6 +86,17 @@ def _goto(app, label):
     return _click(app, label)
 
 
+def _sequences(app):
+    """The analysis screen's sequence box, opened first if it is folded.
+
+    Since 2026-12-08 the box folds into one line once Analyze has been
+    clicked, and a folded box is not drawn, so there is no text area to type
+    into until **Edit sequences** opens it, as a user would have to."""
+    if not app.text_area:
+        _click(app, "✏️ Edit sequences")
+    return app.text_area[0]
+
+
 def _no_failure(app, where):
     assert not app.exception, \
         f"{where}: {[str(e.value) for e in app.exception]}"
@@ -183,7 +194,7 @@ def test_the_footer_is_drawn_exactly_once(app):
 def test_analysis_renders_every_family(app):
     """The break that prompted this file: the sections loaded, Analyze did not."""
     _click(app, "🔬 Sequence analysis")
-    app.text_area[0].set_value(FASTA)
+    _sequences(app).set_value(FASTA)
     _click(app, "Analyze")
     _no_failure(app, "Analyze")
 
@@ -211,7 +222,7 @@ def test_a_biparatopic_is_split_into_its_domains(app):
     _goto(app, "🔬 Sequence analysis")
     first = _FRAME.format(cdr3="DRGYSSSWYDY")
     second = _FRAME.format(cdr3="DRGYSSSWYDK")
-    app.text_area[0].set_value(
+    _sequences(app).set_value(
         f">bip\n{first}GGGGSGGGGSGGGGS{second}HHHHHH\n")
     _click(app, "Analyze")
     _no_failure(app, "biparatopic")
@@ -244,7 +255,7 @@ def test_a_biparatopic_is_split_into_its_domains(app):
         "the clinical-context tab did not say the construct was left out"
 
     # Put the shared fixture back, the app is module-scoped.
-    app.text_area[0].set_value(FASTA)
+    _sequences(app).set_value(FASTA)
     _click(app, "Analyze")
     _no_failure(app, "restoring the shared fixture")
 
@@ -253,7 +264,7 @@ def test_the_comparison_view_draws_its_three_layers(app):
     """Ranks, gates and a front all draw, and the refusal is on the screen."""
     _goto(app, "🔬 Sequence analysis")
     if not [r for r in app.radio if r.label == "Section"]:
-        app.text_area[0].set_value(FASTA)
+        _sequences(app).set_value(FASTA)
         _click(app, "Analyze")
     triage = [o for o in [r for r in app.radio if r.label == "Section"][0].options
               if "Triage" in o][0]
@@ -290,7 +301,7 @@ def test_a_figure_offers_the_data_it_was_drawn_from(app):
     """
     _goto(app, "🔬 Sequence analysis")
     if not [r for r in app.radio if r.label == "Section"]:
-        app.text_area[0].set_value(FASTA)
+        _sequences(app).set_value(FASTA)
         _click(app, "Analyze")
     identity = [o for o in [r for r in app.radio if r.label == "Section"][0].options
                 if "Identity" in o][0]
@@ -312,7 +323,7 @@ def test_profiles_draw_one_sequence_unless_all_are_asked_for(app):
     """
     _goto(app, "🔬 Sequence analysis")
     if not [r for r in app.radio if r.label == "Section"]:
-        app.text_area[0].set_value(FASTA)
+        _sequences(app).set_value(FASTA)
         _click(app, "Analyze")
     identity = [o for o in [r for r in app.radio if r.label == "Section"][0].options
                 if "Identity" in o][0]
@@ -339,7 +350,7 @@ def test_properties_show_both_extinction_coefficients_and_mass_in_da(app):
     """
     _goto(app, "🔬 Sequence analysis")
     if not [r for r in app.radio if r.label == "Section"]:
-        app.text_area[0].set_value(FASTA)
+        _sequences(app).set_value(FASTA)
         _click(app, "Analyze")
     identity = [o for o in [r for r in app.radio if r.label == "Section"][0].options
                 if "Identity" in o][0]
@@ -360,7 +371,7 @@ def test_identity_heatmap_selector_and_cdr3_note(app):
     differs between them."""
     _goto(app, "🔬 Sequence analysis")
     if not [r for r in app.radio if r.label == "Section"]:
-        app.text_area[0].set_value(FASTA)
+        _sequences(app).set_value(FASTA)
         _click(app, "Analyze")
     comparison = [o for o in [r for r in app.radio if r.label == "Section"][0].options
                   if "Comparison" in o][0]
@@ -403,7 +414,7 @@ def test_the_reference_comparison_says_what_it_needs_without_hmmer(app):
     """
     _goto(app, "🔬 Sequence analysis")
     if not [r for r in app.radio if r.label == "Section"]:
-        app.text_area[0].set_value(FASTA)
+        _sequences(app).set_value(FASTA)
         _click(app, "Analyze")
     selector = [r for r in app.radio if r.label == "Section"][0]
     comparison = [o for o in selector.options if "Comparison" in o][0]
@@ -439,7 +450,7 @@ def test_the_repertoire_screen_states_the_reference_it_actually_uses(app):
 
     _goto(app, "🔬 Sequence analysis")
     if not [r for r in app.radio if r.label == "Section"]:
-        app.text_area[0].set_value(FASTA)
+        _sequences(app).set_value(FASTA)
         _click(app, "Analyze")
     family = [o for o in [r for r in app.radio if r.label == "Section"][0].options
               if "Repertoire" in o][0]
@@ -475,7 +486,7 @@ def test_the_pdf_report_builds(app, with_cf):
     """
     _goto(app, "🔬 Sequence analysis")
     if not [r for r in app.radio if r.label == "Section"]:
-        app.text_area[0].set_value(FASTA)
+        _sequences(app).set_value(FASTA)
         _click(app, "Analyze")
     outputs = [o for o in [r for r in app.radio if r.label == "Section"][0].options
                if "Outputs" in o][0]
@@ -563,12 +574,12 @@ def test_sequence_input_survives_leaving_the_section(app):
     nothing tells you it happened.
     """
     _click(app, "🔬 Sequence analysis")
-    app.text_area[0].set_value(FASTA)
+    _sequences(app).set_value(FASTA)
     _click(app, "Analyze")
     _click(app, "🧬 In-silico cloning")
     _click(app, "🔬 Sequence analysis")
     _no_failure(app, "returning to the analysis")
-    assert app.text_area[0].value.strip() == FASTA.strip(), \
+    assert _sequences(app).value.strip() == FASTA.strip(), \
         "the sequence input was lost on leaving and re-entering the section"
 
 
@@ -892,7 +903,7 @@ def test_finished_results_ask_how_the_app_is_used(app):
 
     _goto(app, "🔬 Sequence analysis")
     if not [r for r in app.radio if r.label == "Section"]:
-        app.text_area[0].set_value(FASTA)
+        _sequences(app).set_value(FASTA)
         _click(app, "Analyze")
     outputs = [o for o in [r for r in app.radio if r.label == "Section"][0].options
                if "Outputs" in o][0]
@@ -1139,7 +1150,7 @@ def test_the_session_tab_offers_the_run_as_a_file_and_a_paragraph(app):
 
     _goto(app, "🔬 Sequence analysis")
     if not [r for r in app.radio if r.label == "Section"]:
-        app.text_area[0].set_value(FASTA)
+        _sequences(app).set_value(FASTA)
         _click(app, "Analyze")
     families = [r for r in app.radio if r.label == "Section"][0]
     outputs = [option for option in families.options if "Outputs" in option][0]
@@ -1842,3 +1853,125 @@ def test_the_custom_fit_example_opens_on_two_models_with_replicates_pooled(app):
     app.checkbox(key="fit_pool").uncheck().run()
     _no_failure(app, "custom fit, replicates apart")
     assert _styled_values(app, "parameter")[0].dataset.nunique() == 2
+
+
+# --------------------------------------------------------------------------- #
+# The analysis input folds after Analyze (2026-12-08)
+# --------------------------------------------------------------------------- #
+
+def test_the_input_folds_after_analyze_and_opens_again(app):
+    _goto(app, "🔬 Sequence analysis")
+    _sequences(app).set_value(FASTA)
+    _click(app, "Analyze")
+    _no_failure(app, "folded input")
+    assert not app.text_area, "the input is still open after Analyze"
+    line = [m.value for m in app.markdown if m.value.startswith("**7 sequences**")]
+    assert line and "Nb0" in line[0] and "and 1 more" in line[0], \
+        f"no summary line naming the sequences: {line}"
+    assert [r for r in app.radio if r.label == "Section"], \
+        "the results are not drawn under the folded input"
+    shown = [f.value for f in app.dataframe
+             if list(f.value.columns) == ["Name", "Length", "Sequence"]]
+    assert shown, "the folded input does not show the sequences"
+    assert list(shown[0]["Name"]) == [f"Nb{i}" for i in range(7)]
+    assert all(len(s) == n for s, n in zip(shown[0]["Sequence"],
+                                           shown[0]["Length"]))
+
+    _click(app, "✏️ Edit sequences")
+    assert app.text_area and app.text_area[0].value.strip() == FASTA.strip(), \
+        "opening the input again lost the text"
+
+
+def test_the_input_stays_open_when_the_text_does_not_parse(app):
+    _goto(app, "🔬 Sequence analysis")
+    _sequences(app).set_value(">bad\nTHIS IS NOT 123 A PROTEIN\n")
+    _click(app, "Analyze")
+    assert app.text_area, "an input that does not parse was folded away"
+    _sequences(app).set_value(FASTA).run()
+
+
+def test_liability_detail_is_one_sequence_at_a_time_past_three(app):
+    import sections.analysis as an
+
+    _goto(app, "🔬 Sequence analysis")
+    _sequences(app).set_value(FASTA)
+    _click(app, "Analyze")
+    section = [r for r in app.radio if r.label == "Section"][0]
+    family = [o for o in section.options if "Developability" in o][0]
+    section.set_value(family).run()
+    _no_failure(app, "Developability")
+    picker = [s for s in app.selectbox
+              if s.label == "Sequence, one of 7"]
+    assert len(picker) >= 1, "no selector for the per-sequence detail"
+    assert an.PER_SEQUENCE_ALL_MAX < 7
+    picker[0].set_value("Nb3").run()
+    _no_failure(app, "picking a sequence")
+    blocks = [m.value for m in app.markdown
+              if m.value.startswith("**Nb") and " motif(s), " in m.value]
+    assert blocks and all(b.startswith("**Nb3**") for b in blocks), blocks
+
+
+# --------------------------------------------------------------------------- #
+# The analysis waits for Analyze (2026-12-08)
+# --------------------------------------------------------------------------- #
+
+def _family_selector(app):
+    return [r for r in app.radio if r.label == "Section"]
+
+
+def test_load_example_fills_the_box_and_waits_for_analyze(app):
+    _goto(app, "🔬 Sequence analysis")
+    _sequences(app).set_value("").run()
+    _click(app, "Load example")
+    _no_failure(app, "Load example")
+    assert app.text_area and app.text_area[0].value.strip(), \
+        "Load example did not fill the box"
+    assert not _family_selector(app), "the analysis ran before Analyze"
+    assert any("Click **Analyze**" in i.value for i in app.info)
+
+    _click(app, "Analyze")
+    _no_failure(app, "Analyze on the example")
+    assert _family_selector(app), "Analyze did not run the analysis"
+
+
+def test_editing_after_a_run_withdraws_the_results(app):
+    _goto(app, "🔬 Sequence analysis")
+    _sequences(app).set_value(FASTA)
+    _click(app, "Analyze")
+    assert _family_selector(app)
+
+    _click(app, "✏️ Edit sequences")
+    app.text_area[0].set_value(FASTA + ">extra\n" + FASTA.split("\n")[1] + "\n")
+    app.run()
+    assert not _family_selector(app), \
+        "results of the previous text are shown under the new one"
+    assert any("changed since the last analysis" in i.value for i in app.info)
+
+    _click(app, "Analyze")
+    assert _family_selector(app)
+
+
+def test_sequences_sent_from_another_screen_run_at_once(app):
+    """A deliberate "send to analysis" from another screen should not need a
+    second click on Analyze. It goes through `shell.send_to_analysis`."""
+    import shell
+
+    _goto(app, "🧬 In-silico cloning")
+    sent = ">sent\n" + FASTA.split("\n")[1] + "\n"
+    app.session_state["pending_seq_text"] = sent
+    app.session_state[f"pending_{shell.ANALYSIS_SUBMITTED}"] = sent
+    _click(app, "🔬 Sequence analysis")
+    _no_failure(app, "sent from another screen")
+    assert _family_selector(app), "sequences sent on purpose did not run"
+
+
+def test_every_send_to_analysis_goes_through_the_helper():
+    """A screen that wrote `pending_seq_text` itself would fill the box and
+    leave the user facing "Click Analyze" after asking for an analysis."""
+    root = Path(__file__).resolve().parent.parent
+    for path in [*root.glob("*.py"), *root.glob("sections/**/*.py")]:
+        if path.name == "shell.py":
+            continue
+        text = path.read_text(encoding="utf-8")
+        assert 'session_state["pending_seq_text"] = ' not in text \
+            or path.name == "screen.py", path

@@ -263,7 +263,9 @@ def test_the_sidebar_widgets_carry_the_keys_the_restore_writes():
     the sequences come back, and the pH is whatever the slider was on.
     """
     app = (ROOT / "app.py").read_text(encoding="utf-8")
-    analysis = (ROOT / "sections" / "analysis.py").read_text(encoding="utf-8")
+    analysis = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in sorted((ROOT / "sections" / "analysis").glob("*.py")))
     for key in ("set_ph", "set_window", "set_method"):
         # Through `shell.kept`, which returns the key it is given, since
         # 2026-12-04: the sidebar is drawn on one screen only, so without it

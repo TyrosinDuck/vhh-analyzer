@@ -97,7 +97,7 @@ a fresh export and rerunning that script.
 | `app.py` | the router: version check, sidebar, and one call per screen |
 | `shell.py` | the chrome: identity, navigation, `footer()`, caching policy |
 | `compute.py` | every cached computation, and nothing that draws |
-| `sections/analysis.py` | the Sequence analysis screen, six families |
+| `sections/analysis/` | the Sequence analysis screen: one module per family, `screen.py` for the input and the dispatch, `_shared.py` for what the families share |
 | `sections/structure.py` | the Structure screen |
 | `sections/bench.py` | the Batch & QC screen |
 | `sections/buffers.py` | the Buffers & media screen |

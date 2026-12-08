@@ -27,9 +27,10 @@ import repertoire as rp
 import specificity as sp
 import vhh_core as vc
 
-__all__ = ["triage_table", "COLUMN_GROUPS", "FLAG_COLUMNS", "__version__"]
+__all__ = ["triage_table", "COLUMN_GROUPS", "FLAG_COLUMNS", "COLUMN_LABELS",
+           "__version__"]
 
-__version__ = "2026.12.04a"
+__version__ = "2026.12.08a"
 
 # For the UI, so a column can be shown or hidden by theme rather than one by one
 COLUMN_GROUPS = {
@@ -52,6 +53,52 @@ COLUMN_GROUPS = {
 # something wrong with it"
 FLAG_COLUMNS = ["has_high_risk", "has_orphan_cys", "has_unusual_residue",
                 "has_apr", "liab_in_CDR", "polyreactive"]
+
+# On-screen header and tooltip for each column. The column names stay what
+# they are, because they are the CSV header and what a notebook gets from
+# `triage_table`; only the screen shows these. A test checks that every
+# column the table can carry has an entry.
+COLUMN_LABELS = {
+    "name": ("Name", "From the FASTA header."),
+    "type": ("Type", "VHH, conventional VH, or another protein, as classified."),
+    "length": ("Length", "In residues."),
+    "cdr3_len": ("CDR3 length", "In residues, from the annotation."),
+    "mw_kda": ("Mass (kDa)", "Theoretical, from the sequence."),
+    "pI": ("pI", "Predicted from the sequence."),
+    "gravy": ("GRAVY", "Mean Kyte-Doolittle hydropathy; higher is more "
+              "hydrophobic."),
+    "instability_index": ("Instability index", "As computed by Biopython "
+                          "ProtParam."),
+    "liability_score": ("Liability score", "Summed motif scores, see "
+                        "Developability > Liabilities."),
+    "n_high_risk": ("High-risk motifs", "Motifs rated High."),
+    "n_liab_in_CDR": ("Motifs in a CDR", "Motifs lying in a CDR."),
+    "worst_window": ("Worst window", "Lowest aggregation window score; lower "
+                     "is more prone. See Developability > Aggregation."),
+    "n_apr": ("Prone regions", "Windows below the aggregation threshold."),
+    "n_unusual": ("Unusual residues", "Framework residues rare in the "
+                  "reference repertoire."),
+    "rarest": ("Rarest residue", "Residue and IMGT position, with its "
+               "frequency in the reference."),
+    "n_cys": ("Cysteines", "Count in the sequence."),
+    "n_orphan_cys": ("Unpaired Cys", "Cysteines in neither the canonical "
+                     "pair nor an extra pair."),
+    "extra_disulfide": ("Extra disulfide", "A second pair, inferred from "
+                        "position only."),
+    "hallmark_score": ("Hallmarks (0-4)", "Camelid FR2 hallmark residues "
+                       "present."),
+    "humanness": ("Humanness (%)", "Framework identity to the closest human "
+                  "IGHV3 germline."),
+    "closest_human": ("Closest human V", "That germline."),
+    "polyreactivity_pct": ("Polyreactivity pct", "Percentile, see "
+                           "Developability > Polyreactivity."),
+    "has_high_risk": ("High-risk", "At least one High motif."),
+    "has_orphan_cys": ("Unpaired Cys", "At least one unpaired cysteine."),
+    "has_unusual_residue": ("Unusual", "At least one rare framework residue."),
+    "has_apr": ("Prone region", "At least one aggregation-prone region."),
+    "liab_in_CDR": ("Motif in CDR", "At least one motif in a CDR."),
+    "polyreactive": ("Polyreactive", "Percentile at or above the flag."),
+}
 
 
 def _safe(fn, default=None):

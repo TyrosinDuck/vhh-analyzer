@@ -19,7 +19,7 @@ from compute import (derive_layout_cached, load_plasmid_cached, plan_cloning_cac
                      png_plasmid_map, primer_report_cached)
 from shell import FIT, Settings, data_download, footer, kept
 
-__version__ = "2026.12.04b"
+__version__ = "2026.12.08a"
 
 
 def render(settings: Settings) -> None:
@@ -73,7 +73,7 @@ def render(settings: Settings) -> None:
     mcols[1].metric("GC", f"{stats['gc_percent']} %")
     mcols[2].metric("Features", len(features))
     mcols[3].metric("Cloning window",
-                    f"{auto_region[0]}–{auto_region[1]}" if auto_region else ", ")
+                    f"{auto_region[0]}–{auto_region[1]}" if auto_region else "n/a")
     if auto_region:
         st.caption(f"The insert goes between the end of the signal peptide and the "
                    f"first tag, positions {auto_region[0]}–{auto_region[1]}.")
@@ -332,7 +332,7 @@ sequencing section of this app reads the .ab1 files back and confirms the casset
                  "usable": p["usable"], "construct bp": p["construct_bp"],
                  "vector removed": p["removed_bp"],
                  "protein": p["comparison"]["status"],
-                 "deletes": ", ".join(p["deletes"]) or ", ",
+                 "deletes": ", ".join(p["deletes"]) or "none",
                  "why not": ("" if p["usable"] else
                              (", ".join(p["deletes"]) + " would be deleted"
                               if p["deletes"] else p["comparison"]["message"]))}

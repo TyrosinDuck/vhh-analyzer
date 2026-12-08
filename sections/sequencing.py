@@ -19,9 +19,10 @@ import streamlit as st
 import demo
 import sanger as sg
 from compute import png_quality, process_ab1, quality_table_for
-from shell import FIT, Settings, data_download, go_to, kept
+from shell import (FIT, Settings, data_download, go_to, kept,
+                   send_to_analysis)
 
-__version__ = "2026.12.01b"
+__version__ = "2026.12.08a"
 
 
 # Where the uploaded chromatograms are kept between visits to this screen, as
@@ -418,7 +419,7 @@ def render(settings: Settings) -> None:
                 fasta = sg.reads_to_fasta(picked, only_usable=False,
                                           counts=True)
                 current = st.session_state.get("seq_text", "").strip()
-                st.session_state["pending_seq_text"] = (
+                send_to_analysis(
                     fasta if replace or not current else current + "\n" + fasta)
                 go_to("analysis")
                 st.rerun()

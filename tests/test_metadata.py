@@ -328,6 +328,30 @@ def test_the_fingerprint_covers_every_file_the_app_ships_in_data(tmp_path):
         "restoring every file did not restore the fingerprint"
 
 
+def test_the_fingerprint_sees_a_screen_that_is_a_package(tmp_path):
+    """A screen may be a package, as the analysis is since 2026-12-08. The
+    fingerprint globbed sections/ one level deep, so a change inside
+    sections/analysis/ left it where it was; caches there still must not
+    count."""
+    import shell
+
+    package = tmp_path / "sections" / "analysis"
+    package.mkdir(parents=True)
+    (tmp_path / "a.py").write_text("x = 1\n")
+    (package / "__init__.py").write_text("")
+    (package / "screen.py").write_text("y = 1\n")
+    first = shell._source_fingerprint(tmp_path)
+
+    (package / "screen.py").write_text("y = 2\n")
+    second = shell._source_fingerprint(tmp_path)
+    assert second != first, "a change inside a screen package went unseen"
+
+    (package / "__pycache__").mkdir()
+    (package / "__pycache__" / "screen.cpython-313.pyc").write_bytes(b"\0")
+    assert shell._source_fingerprint(tmp_path) == second, \
+        "a bytecode cache inside the package moved the fingerprint"
+
+
 def test_the_fingerprint_sees_a_file_that_only_moved(tmp_path):
     """It hashed `path.name`, so a move between hashed directories was free."""
     import shell
@@ -643,9 +667,12 @@ def test_every_screen_is_reachable_and_version_checked():
         "these screens are reachable from the sidebar but not in "
         f"REQUIRED_MODULES, so opening one raises: {missing}")
 
+    # A screen may be a package, as the analysis is since 2026-12-08: its
+    # modules ("sections.analysis.screen") belong to the screen named by the
+    # component after "sections.", and are version-checked like the rest.
     orphans = [name[len("sections."):] for name in required
                if name.startswith("sections.")
-               and name[len("sections."):] not in shell.screen_keys()]
+               and name.split(".")[1] not in shell.screen_keys()]
     assert not orphans, (
         "these screen modules are version-checked but no longer reachable: "
         f"{orphans}")

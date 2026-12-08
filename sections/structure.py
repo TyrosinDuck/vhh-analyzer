@@ -28,9 +28,10 @@ from compute import (annotation_for, classify_cached, pae_table_for,
                      st_interface_summary, st_liabilities, st_load, st_patches,
                      st_resnum_map, st_weighted_liabilities, st_viewer_html)
 from shell import (FIT, STRUCTURE_VIEWS, Settings, current_sequences,
-                   data_download, embed_html, footer, go_to, kept, view_bar)
+                   data_download, embed_html, footer, go_to, kept,
+                   send_to_analysis, view_bar)
 
-__version__ = "2026.12.03a"
+__version__ = "2026.12.08a"
 
 
 # The labels of the view selector, from `shell.STRUCTURE_VIEWS`, which is also
@@ -935,7 +936,7 @@ def _sequences_panel(raw: bytes, fname: str) -> None:
                 source = (declared if which == "Declared" and declared
                           else modelled)
                 chosen = {n: source.get(n) or modelled[n] for n in picked}
-                st.session_state["pending_seq_text"] = ses.fasta(chosen)
+                send_to_analysis(ses.fasta(chosen))
                 go_to("analysis")
                 st.rerun()
 

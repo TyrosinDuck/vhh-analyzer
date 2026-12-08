@@ -62,7 +62,7 @@ __all__ = [
 
 # Bumped whenever the public API changes, so app.py can tell the user that a
 # module is out of date instead of crashing on a missing attribute.
-__version__ = "2026.12.04a"
+__version__ = "2026.12.08a"
 
 # --------------------------------------------------------------------------- #
 # Configuration
@@ -1216,6 +1216,28 @@ def plot_liability_profile(liabilities: dict[str, pd.DataFrame]):
 # Pairwise identity
 # --------------------------------------------------------------------------- #
 
+# Built once, as `_family_aligner` is. Constructing a PairwiseAligner with
+# the "blastp" preset reads and parses BLOSUM62 from its file every time, about
+# 0.35 ms against 0.03 ms for the alignment itself, measured with Biopython
+# 1.88. That was ten times the work for nothing, and it added up: the closest
+# structure search aligns each sequence against every single-domain entry of
+# the SAbDab snapshot, about 1350 alignments a sequence, and took 0.8 s a
+# sequence, most of it spent re-reading the matrix. The scoring is unchanged
+# ("blastp" preset, global mode), so the identities are the same to the last
+# digit; a test compares them against a fresh aligner.
+_IDENTITY_ALIGNER = None
+
+
+def _identity_aligner():
+    global _IDENTITY_ALIGNER
+    if _IDENTITY_ALIGNER is None:
+        from Bio import Align
+        aligner = Align.PairwiseAligner(scoring="blastp")
+        aligner.mode = "global"
+        _IDENTITY_ALIGNER = aligner
+    return _IDENTITY_ALIGNER
+
+
 def pairwise_identity(a: str, b: str) -> float:
     """Percent identity of two sequences, from a global pairwise alignment.
 
@@ -1223,10 +1245,7 @@ def pairwise_identity(a: str, b: str) -> float:
     a gap in both sequences, which is the usual convention for comparing
     antibody domains of unequal length.
     """
-    from Bio import Align
-
-    aligner = Align.PairwiseAligner(scoring="blastp")
-    aligner.mode = "global"
+    aligner = _identity_aligner()
     aln = aligner.align(clean_sequence(a), clean_sequence(b))[0]
     top, bottom = str(aln[0]), str(aln[1])
     pairs = [(x, y) for x, y in zip(top, bottom) if not (x == "-" and y == "-")]

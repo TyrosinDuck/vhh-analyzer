@@ -43,7 +43,10 @@ def _fresh(sequences: str | None = None):
     at = AppTest.from_file(APP, default_timeout=600)
     at.run()
     if sequences is not None:
+        # The box filled and Analyze clicked: since 2026-12-08 the analysis
+        # runs only on the text it was submitted with.
         at.session_state["seq_text"] = sequences
+        at.session_state[shell.ANALYSIS_SUBMITTED] = sequences
         at.run()
     return at
 

@@ -161,8 +161,40 @@ ran, from its Zenodo record.
   against three), because the foot no longer follows the last block; a
   test pins the one-page case. A biparatopic of two VHHs and a linker is
   longer than that and takes two pages, as it did before.
+- **The analysis waits for Analyze.** It used to run on whatever the box
+  held, so Load example started it at once and Analyze only committed the
+  text. Load example, an upload and the generator now fill the box and wait;
+  editing after a run withdraws the results until Analyze is clicked again.
+  Sequences sent from another screen (Sanger, library, Structure, a session
+  file) still run at once, through `shell.send_to_analysis`.
+- **Liability detail, one sequence at a time past three.** The per-sequence
+  liability tables and the predicted protease sites show every sequence up
+  to three, and a selector beyond that. The summary table still lists every
+  sequence. With seven sequences the Liabilities view went from 8172 to
+  5052 px tall, measured in a browser.
+- **Readable column headers** in the triage table, its flags view and the
+  rare-residue summary, each with a tooltip. The CSV keeps its column names.
+- **The Repertoire family's first tab is now "Natural VHHs"**, no longer
+  "Repertoire" inside "Repertoire".
+- **`sections/analysis.py` is now the package `sections/analysis/`**, one
+  module per family. No behaviour changes; each module has its own version
+  in `REQUIRED_MODULES`. **Delete `sections/analysis.py` by hand**:
+  unzipping a build over a working copy does not remove it, and a test
+  fails while it is there.
 
 ### Fixed
+
+- **The Repertoire family took 10 s on seven sequences**, now 1.1 s,
+  measured in a local browser run. `pairwise_identity` built a new aligner
+  per call, which re-reads BLOSUM62 from its file; the closest-structure
+  search makes about 1350 calls a sequence. The aligner is now built once.
+  The identities are unchanged, checked by a test against a fresh aligner.
+- **A lone comma stood for "no value"** in six places, among them the
+  rarest residue in the Repertoire summary, left by an earlier pass that
+  replaced dashes. They now show an empty cell, "n/a", "none" or "(empty)".
+- **The module version test skipped every screen.** Its pattern stopped at
+  the dot in "sections.x", so no screen's version was compared with
+  `app.py`. It now reads dotted names; all of them matched.
 
 - **A note on the batch sheet ran off the page.** Every value was drawn on
   one line, so a note of a sentence or two, or a long purification, ran

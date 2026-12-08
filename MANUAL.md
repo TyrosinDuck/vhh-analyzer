@@ -107,7 +107,7 @@ different.** Taking the Repertoire family of the analysis screen as an example:
 | Level | What it picks | How it looks |
 |---|---|---|
 | 1. The view bar | what the screen shows: the six analysis families, or the views of Batch & QC, Structure, Buffers & media, Plates & dilutions, Phage & panning, Reference and Provenance | a row of pills, the chosen one filled with the screen's group colour and written in white |
-| 2. Tabs | a part of that view, *Repertoire* or *Closest structure* | larger bold labels on a tinted band, the chosen tab underlined in the group colour |
+| 2. Tabs | a part of that view, *Natural VHHs* or *Closest structure* | larger bold labels on a tinted band, the chosen tab underlined in the group colour |
 | 3. Tabs inside a tab | a part of that tab, *Unusual framework residues* or *Your set vs the natural repertoire* | small outlined chips, the chosen one tinted |
 
 The colour is that of the screen's group, so the navigation of a Bench screen
@@ -337,11 +337,15 @@ Three ways in:
 - **Load example** fills the box with three published VHHs (caplacizumab, cAbLys3 and Nb80) so you can see what every tab looks like before committing your own
   data. They come from the library (§10), where their PDB entries are given.
 
-Click **Analyze**, or press ⌘ + Enter (Ctrl + Enter on Windows and Linux). The
-button
-exists because the keyboard shortcut is not discoverable; both do the same
-thing,
-which is to commit what you typed.
+**Nothing runs until you click Analyze.** Load example, an upload and the
+generator's *Send to the analysis above* fill the box and wait. If you change
+the text after a run, the results are withdrawn, with a line asking you to
+click Analyze again, rather than left under a text they no longer describe.
+Sequences sent on purpose from another screen (Sanger sequencing, the
+library, Structure, or a reloaded session file) run at once, since sending
+them was already the decision. Until 2026-12-08 the analysis ran on whatever
+the box held and Analyze only committed what had been typed, which is also
+all ⌘ + Enter does; that shortcut is no longer offered as an alternative.
 
 A progress bar runs directly under the button while the analysis is working,
 and is
@@ -731,6 +735,10 @@ specificity, with physico-chemical off until you ask for it) and a
 *flags* view reduces everything to booleans, so "show me only the sequences with
 something wrong" is one checkbox.
 
+On screen the columns carry readable headers, *Motifs in a CDR* rather than
+`n_liab_in_CDR`, each with a tooltip saying what it counts. The CSV keeps the
+short names, so a script that reads it is not broken by the change.
+
 Every number here is produced by the same function that fills its own tab,
 at the settings that tab is showing, so the triage table and the detailed tab
 cannot disagree. That now includes the settings you can move: the smoothing
@@ -1113,6 +1121,12 @@ sit, and
 do they fall in a binding loop. The **liability profile** underneath stacks
 each
 sequence's score by motif type, with the total on top.
+
+**The detail per sequence**, under the figures, lists each motif with its
+position and region. With up to three sequences every one is shown; with more,
+a selector shows one at a time, so the page does not grow with the set. The
+table above it still covers every sequence. The predicted protease sites
+follow the same rule.
 
 **The region column is what makes the table actionable.** The same `NG` means different
 things in FR3 and in CDR3: in a framework it is mainly a stability and
@@ -1624,9 +1638,10 @@ A *CDR positions only* toggle narrows everything to the loops, which is the
 view
 you want when checking whether a clone kept its binding site.
 
-### 3.11 Repertoire
+### 3.11 Natural VHHs
 
-Your sequences against the natural VHH repertoire. This is the same IMGT
+The first tab of the Repertoire family, called Repertoire itself until
+2026-12-08. Your sequences against the natural VHH repertoire. This is the same IMGT
 position-frequency matrix the synthetic generator samples from (§3.1b,
 PLAbDab-nano), used the other way round. The screen states the size of the
 reference set, how many IMGT positions it covers and the date of the newest
@@ -5428,6 +5443,8 @@ The interface is the second layer: `app.py` routes, `shell.py` holds the
 chrome,
 `compute.py` holds every cached call, and `sections/` holds one module per
 screen, each a `render(settings)` function that draws and computes nothing.
+The analysis screen is a package rather than a module, `sections/analysis/`,
+with one module per family and what they share in `_shared.py`.
 Every screen has that same signature, which is what lets `app.py` work out the
 whole set of screens from `shell.SECTIONS` instead of listing them: adding a
 section is one entry there and one file in `sections/`. `app.py` was a single

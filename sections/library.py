@@ -16,9 +16,9 @@ import streamlit as st
 
 import library as lib
 from compute import load_library_cached
-from shell import FIT, Settings, go_to, kept
+from shell import FIT, Settings, go_to, kept, send_to_analysis
 
-__version__ = "2026.12.01a"
+__version__ = "2026.12.08a"
 
 # Everything the private library keeps between reruns lives under keys with
 # this prefix in st.session_state, and nowhere else: not on disk, not in
@@ -174,8 +174,7 @@ def _send_block(table, picked: list[str], prefix: str,
         if st.button(f"🔬 Send {n_prot} protein(s) to analysis",
                      type="primary", **FIT, disabled=not n_prot,
                      key=f"{prefix}_to_analysis"):
-            st.session_state["pending_seq_text"] = lib.library_fasta(
-                table, picked, "protein")
+            send_to_analysis(lib.library_fasta(table, picked, "protein"))
             go_to("analysis")
             st.rerun()
         if n_prot < len(picked):
