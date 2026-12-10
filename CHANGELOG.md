@@ -181,6 +181,25 @@ ran, from its Zenodo record.
   in `REQUIRED_MODULES`. **Delete `sections/analysis.py` by hand**:
   unzipping a build over a working copy does not remove it, and a test
   fails while it is there.
+- **The JOSS manuscript answers the 2026 submission criteria.** JOSS revised
+  those criteria in 2026, and two of the changes affect this submission
+  directly. Web-based tools are in scope only if they expose a core library
+  through the web interface or show comparable rigour in domain modelling and
+  testing, and in either case a reviewer has to be able to run the tool
+  locally; and any use of generative AI now requires a disclosure naming the
+  tools, where they were used, and the author's assertion that every
+  AI-assisted output was reviewed and validated, an incomplete disclosure
+  being treated as an ethical breach. `paper/paper.md` therefore states, in
+  Implementation, that the analyses are ordinary functions importable without
+  Streamlit running and that the browser deployment is a convenience rather
+  than the artifact, with the local install, the Docker route, the optional
+  ANARCI fallback, the test suite and the generated provenance register; and
+  it gains an **AI usage disclosure** section. That section is drafted and
+  carries bracketed placeholders for the models and interfaces used: they are
+  the author's to confirm before submission, not a detail to be guessed.
+  Nothing in the application changed. The six months of public history that
+  JOSS requires are counted from October 2026, so spring 2027 remains the
+  earliest sensible submission.
 
 ### Fixed
 
