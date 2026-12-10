@@ -203,6 +203,12 @@ ran, from its Zenodo record.
 
 ### Fixed
 
+- **Sequences sent from another screen left the input open.** Sent from
+  Sanger sequencing, the library, Structure or a session file, they ran at
+  once but the text area stayed at the top, as if Analyze had not been
+  clicked. `shell.send_to_analysis` now folds the input the way Analyze
+  does. Checked in a browser from the Sanger example run.
+
 - **The Repertoire family took 10 s on seven sequences**, now 1.1 s,
   measured in a local browser run. `pairwise_identity` built a new aligner
   per call, which re-reads BLOSUM62 from its file; the closest-structure

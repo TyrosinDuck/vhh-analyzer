@@ -34,7 +34,7 @@ import structure as stx
 import triage as tg
 import vhh_core as vc
 
-__version__ = "2026.12.08d"
+__version__ = "2026.12.10a"
 
 EXAMPLE = """>caplacizumab
 EVQLVESGGGLVQPGGSLRLSCAASGRTFSYNPMGWFRQAPGKGRELVAAISRTGGSTYYPDSVEG
@@ -730,17 +730,24 @@ def current_sequences() -> dict[str, str]:
 # whatever the box held, and Analyze only committed what had been typed.
 ANALYSIS_SUBMITTED = "analysis_submitted"
 
+# Whether the analysis input is open (True, the default) or folded into the
+# summary line and the table of sequences, which Analyze does.
+ANALYSIS_INPUT_OPEN = "analysis_input_open"
+
 
 def send_to_analysis(fasta: str) -> None:
     """Put sequences in the analysis box from another screen, and run them.
 
     For a deliberate "send to analysis" click, which lands on the analysis
     screen: making the user click Analyze there as well would be a second
-    click for the same decision. Goes through the `pending_` keys that
-    `app.py` moves into place before any widget exists.
+    click for the same decision. The input is folded as Analyze folds it,
+    so what the user sees is what Analyze would have shown. Goes through
+    the `pending_` keys that `app.py` moves into place before any widget
+    exists.
     """
     st.session_state["pending_seq_text"] = fasta
     st.session_state[f"pending_{ANALYSIS_SUBMITTED}"] = fasta
+    st.session_state[f"pending_{ANALYSIS_INPUT_OPEN}"] = False
 
 
 @functools.lru_cache(maxsize=1)

@@ -1960,9 +1960,30 @@ def test_sequences_sent_from_another_screen_run_at_once(app):
     sent = ">sent\n" + FASTA.split("\n")[1] + "\n"
     app.session_state["pending_seq_text"] = sent
     app.session_state[f"pending_{shell.ANALYSIS_SUBMITTED}"] = sent
+    app.session_state[f"pending_{shell.ANALYSIS_INPUT_OPEN}"] = False
     _click(app, "🔬 Sequence analysis")
     _no_failure(app, "sent from another screen")
     assert _family_selector(app), "sequences sent on purpose did not run"
+    # Folded, as Analyze would have left it: the summary and the table of
+    # sequences, not the text area. It stayed open until 2026-12-10.
+    assert not app.text_area, "the input stayed open after a send"
+    assert [f for f in app.dataframe
+            if list(f.value.columns) == ["Name", "Length", "Sequence"]]
+
+
+def test_send_to_analysis_sets_exactly_the_keys_the_test_above_sets(
+        monkeypatch):
+    """The test above writes the pending keys by hand, because AppTest has
+    no other screen's button to click; this pins that it writes the same
+    ones `shell.send_to_analysis` does, so the two cannot drift apart."""
+    import shell
+
+    state = {}
+    monkeypatch.setattr(shell.st, "session_state", state)
+    shell.send_to_analysis(">x\nQVQL\n")
+    assert state == {"pending_seq_text": ">x\nQVQL\n",
+                     f"pending_{shell.ANALYSIS_SUBMITTED}": ">x\nQVQL\n",
+                     f"pending_{shell.ANALYSIS_INPUT_OPEN}": False}
 
 
 def test_every_send_to_analysis_goes_through_the_helper():

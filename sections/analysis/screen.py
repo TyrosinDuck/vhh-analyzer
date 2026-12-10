@@ -13,8 +13,8 @@ import sanger as sg
 import vhh_core as vc
 from compute import (analyze_with_progress, annotations, classify_cached,
                      generate_cached, generator_matrix)
-from shell import (ANALYSIS_SUBMITTED, EXAMPLE, FIT, footer, go_to, kept,
-                   Settings, tabs_default, view_bar)
+from shell import (ANALYSIS_INPUT_OPEN, ANALYSIS_SUBMITTED, EXAMPLE, FIT,
+                   footer, go_to, kept, Settings, tabs_default, view_bar)
 
 from ._shared import _construct_panel, _expand_constructs, _FAMILIES, Run
 from .comparison_family import _compare
@@ -24,7 +24,7 @@ from .outputs_family import _outputs
 from .repertoire_family import _repertoire
 from .triage_family import _triage
 
-__version__ = "2026.12.08b"
+__version__ = "2026.12.10a"
 
 
 # --------------------------------------------------------------------------- #
@@ -37,12 +37,15 @@ __version__ = "2026.12.08b"
 # the fold on every change of family. Once **Analyze** has been clicked the
 # block folds into one line naming the sequences, with a button that opens it
 # again. It stays open while there is nothing to analyse or the text does not
-# parse, so an error is never hidden behind a folded block. Sequences that
-# arrive from another screen do not fold it on their own: only Analyze does.
+# parse, so an error is never hidden behind a folded block. Sequences sent
+# on purpose from another screen fold it too, since they run at once: until
+# 2026-12-10 they ran with the input left open, which read as if Analyze
+# had not been clicked. The key lives in shell, next to ANALYSIS_SUBMITTED,
+# because `shell.send_to_analysis` sets both.
 #
 # Folding does not lose the text: `app.py` re-asserts ``seq_text`` on every
 # run, which is what already kept it across a visit to another screen.
-INPUT_OPEN = "analysis_input_open"
+INPUT_OPEN = ANALYSIS_INPUT_OPEN
 
 
 def _set_input_open(value: bool) -> None:

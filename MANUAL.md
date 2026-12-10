@@ -343,7 +343,8 @@ the text after a run, the results are withdrawn, with a line asking you to
 click Analyze again, rather than left under a text they no longer describe.
 Sequences sent on purpose from another screen (Sanger sequencing, the
 library, Structure, or a reloaded session file) run at once, since sending
-them was already the decision. Until 2026-12-08 the analysis ran on whatever
+them was already the decision, and the screen looks as it does after
+Analyze. Until 2026-12-08 the analysis ran on whatever
 the box held and Analyze only committed what had been typed, which is also
 all ⌘ + Enter does; that shortcut is no longer offered as an alternative.
 
