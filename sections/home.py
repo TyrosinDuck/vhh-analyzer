@@ -18,7 +18,15 @@ from shell import (APP_ICON, APP_NAME, AUTHOR_URL, BUTTON_TEXT, DOI, DOI_URL,
                    group_header_html, report_url, sections_by_group,
                    usage_mailto, usage_url)
 
-__version__ = "2026.12.08a"
+__version__ = "2026.12.10a"
+
+# The step-by-step install guide, on GitHub rather than drawn here. GitHub
+# renders it with its tables and its links to its own sections, and the
+# people it is for have to go to GitHub anyway, to download the ZIP. Built
+# from REPO_URL so that the address of the repository is written once; the
+# manual's §14 links to the same page, which tests/test_install_guide.py
+# checks.
+INSTALL_GUIDE_URL = f"{REPO_URL}/blob/main/INSTALL.md"
 
 # Drawn as inline SVG rather than with a diagramming library: it is a few boxes
 # and six arrows, it has to be legible on a light and a dark theme, and a
@@ -371,6 +379,15 @@ def render(settings: Settings) -> None:
     with gcols[1]:
         st.caption("Start from a question, such as a Sanger screening, and get "
                    "the screens that answer it, step by step.")
+    # For a slow connection: the colleague who first asked for it liked the
+    # app and could not use it from a university network, and would not have
+    # thought of looking in §14 of the manual.
+    icols = st.columns([1, 2])
+    with icols[0]:
+        st.link_button("💻 Install on your computer", INSTALL_GUIDE_URL, **FIT)
+    with icols[1]:
+        st.caption("Slow connection? Run the app on your own Windows or Mac "
+                   "computer. A step-by-step guide, no programming needed.")
 
     staged = current_sequences()
     if staged:

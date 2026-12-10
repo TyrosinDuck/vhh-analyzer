@@ -18,6 +18,27 @@ ran, from its Zenodo record.
 
 ### Added
 
+- **A step-by-step installation guide, `INSTALL.md`,** for people who have
+  never installed Python or opened a terminal and want the app on their own
+  computer, for instance because their connection is too slow for the online
+  version. From a bare Windows or macOS computer: downloading the ZIP,
+  installing Python 3.14, opening a terminal in the folder, installing the
+  packages, starting and stopping the app, updating, uninstalling, and what
+  to do for each failure met along the way. A **💻 Install on your
+  computer** button on the home page opens it on GitHub, beside the manual
+  and the guides, so that someone using the online app finds it without
+  knowing it exists; the manual's §14 and the README point to it too.
+
+  Installing on macOS is now documented as
+  `pip install -r requirements.in -c requirements.txt`. The lock pins
+  watchdog, which has no macOS wheel for Python 3.14 and which Streamlit does
+  not use on macOS, so `pip install -r requirements.txt` compiled it and
+  failed on a Mac without Apple's command line tools. Measured by resolving
+  the lock for each platform from wheels alone: it resolves on Windows and
+  fails on both kinds of Mac; the constrained form gives the locked versions
+  on Windows and Apple silicon. Intel Macs also lack a Biopython 1.88 wheel;
+  the guide gives the two ways round it.
+
 - **Gel quantification**, a new section, in the Analytics group. Upload
   an SDS-PAGE gel image (16-bit TIFF preferred, 8-bit PNG or JPEG accepted
   with a warning), give the number of wells, and get the lanes, the marker

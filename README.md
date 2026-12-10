@@ -26,6 +26,7 @@ vhh-analyzer/
 ├── requirements.in    pip dependencies, as ranges: the file you edit
 ├── requirements.txt   generated from it by pip-compile, every version pinned
 ├── packages.txt       apt dependencies (HMMER, the ANARCI backend)
+├── INSTALL.md         step-by-step install for people who have never used a terminal
 ├── Dockerfile         for a container host, if you ever outgrow Community Cloud
 └── .streamlit/
     └── config.toml
@@ -220,6 +221,14 @@ identity matrices) is now paid for only when asked for.
 
 ## Run locally
 
+For people who have never used a terminal, `INSTALL.md` is a step-by-step
+guide from a bare Windows or macOS computer: downloading the ZIP, installing
+Python 3.14 (the Python Install Manager on Windows, the python.org installer
+on macOS), opening a terminal in the folder, and what to do when a step
+fails. It names the interpreter explicitly (`py -V:3.14`, `python3.14`) and
+runs pip and Streamlit with `-m`, so that neither the PATH nor another Python
+on the machine can get in the way. Send that file, not this section.
+
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
@@ -230,6 +239,16 @@ deployed app runs, and some of its pins do not install on older interpreters.
 On another Python, install the ranges instead, `pip install -r
 requirements.in`, and you get the newest versions that fit, as the deployed
 app did before the lock.
+
+On macOS, use `pip install -r requirements.in -c requirements.txt`: the lock
+is resolved on Linux and pins watchdog, which Streamlit requires only off
+macOS and which has no macOS wheel for Python 3.14, so installing the lock as
+it is compiles it. Constrained by the lock, the ranges give every package its
+locked version and leave watchdog out. Measured with
+`uv pip compile --only-binary :all: --python-platform` on 2026-12-10: the lock
+resolves from wheels alone on Windows, fails on macOS (watchdog on Apple
+silicon, Biopython 1.88 as well on Intel), and the constrained ranges resolve
+on Windows and Apple silicon.
 
 Opens on <http://localhost:8501>. ANARCI is optional: without it the app
 silently uses

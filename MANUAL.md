@@ -63,6 +63,11 @@ below the divider, the **Manual** you are reading, the **Guides** (§2.2), a
 **Reference** screen and a **Provenance** register, available from every
 screen.
 
+Below the cards, the home page offers the manual, the guides, and
+**💻 Install on your computer**, which opens on GitHub a step-by-step guide to
+running the app on your own Windows or Mac computer, for when the connection
+is too slow for the online version (§14).
+
 In the sidebar each group folds. Arriving on a screen opens its group and
 closes the others; the home page and the screens below the divider open none,
 since the home page shows every section as a card. A group you open or close
@@ -5217,6 +5222,14 @@ one you are running may be refused, with the reason.
 
 ## 14. Running it on your own machine
 
+If you have never installed Python or used a terminal, follow the step-by-step
+guide instead of this section, which the **💻 Install on your computer**
+button of the home page also opens:
+<https://github.com/TyrosinDuck/vhh-analyzer/blob/main/INSTALL.md>. It covers
+Windows and macOS from a computer with nothing on it, in about 20 minutes,
+and what to do when a step fails. What follows is the short version, for
+people who already have Python 3.14 and know their way around a terminal.
+
 ```bash
 git clone https://github.com/TyrosinDuck/vhh-analyzer
 cd vhh-analyzer
@@ -5232,6 +5245,15 @@ those pins do not install on an older Python. On another version, install
 `requirements.in` instead, which holds the same dependencies as ranges, and
 you get the newest versions that fit. The footer's **Running on** line says
 which versions you ended up with.
+
+On a Mac, install the lock through the ranges instead:
+`pip install -r requirements.in -c requirements.txt`. The lock is resolved on
+Linux and pins watchdog, which Streamlit only uses off macOS and which has no
+macOS wheel for Python 3.14 (measured on 2026-12-10), so
+`pip install -r requirements.txt` builds it from source and needs Apple's
+command line tools. With the lock as constraints, every package lands on its
+locked version and a Mac never asks for watchdog. On an Intel Mac, Biopython
+1.88 has no wheel either; INSTALL.md gives the two ways round it.
 
 ANARCI is optional. Without it the app silently uses the regex annotator and
 says so in

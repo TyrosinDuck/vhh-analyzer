@@ -1079,6 +1079,17 @@ def test_the_home_page_asks_how_the_app_is_used(app):
         "the footer no longer links to the usage report"
 
 
+def test_the_home_page_links_to_the_install_guide(app):
+    """Someone on the online app can find how to install it locally."""
+    from sections import home
+
+    if EXPECTED_TITLE["🏠 Home"] not in [t.value for t in app.title]:
+        _click(app, "🏠 Home")
+    _no_failure(app, "home")
+    links = [(b.proto.label, b.proto.url) for b in app.main.get("link_button")]
+    assert ("💻 Install on your computer", home.INSTALL_GUIDE_URL) in links, links
+
+
 def test_the_culture_plan_divides_a_target_by_a_measured_yield(app):
     """The view with its inputs filled, not only its empty state.
 
